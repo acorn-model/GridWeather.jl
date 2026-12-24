@@ -14,6 +14,8 @@ for it.
 
 A correction belongs to one weather dataset and one region, so the package ships none.
 
+The [tutorial](../notebooks/tutorial.ipynb) calibrates wind and PV with synthetic observations and plots the results.
+
 ## Input tables
 
 - A site table of existing plants, all of one kind, with their `capacity` in MW. The optional columns `online_date` and
