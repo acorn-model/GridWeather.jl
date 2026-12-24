@@ -1,6 +1,6 @@
 # # Tutorial: from a gridded dataset to capacity factors
 #
-# RenewableCF.jl computes the hourly output of wind and solar plants from gridded weather data. This tutorial starts
+# GridWeather.jl computes the hourly output of wind and solar plants from gridded weather data. This tutorial starts
 # with a NetCDF file, such as the output of a climate model, and ends with a file that ACORN can read.
 #
 # You will:
@@ -20,7 +20,7 @@
 #
 # ## Setup
 #
-# Install RenewableCF.jl as the README describes. The tutorial also uses these packages, which RenewableCF.jl doesn't
+# Install GridWeather.jl as the README describes. The tutorial also uses these packages, which GridWeather.jl doesn't
 # need:
 #
 # ```
@@ -28,7 +28,7 @@
 # julia> using Pkg; Pkg.add(["CairoMakie", "CSV", "DataFrames", "NCDatasets", "StableRNGs"])
 # ```
 
-using RenewableCF
+using GridWeather
 using CairoMakie, CSV, DataFrames, Dates, NCDatasets, Printf, StableRNGs, Statistics
 set_theme!(fontsize=13, size=(760, 380), Axis=(xgridvisible=false, ygridvisible=false))
 CairoMakie.activate!(type="png", px_per_unit=2) #md
@@ -79,7 +79,7 @@ function write_synthetic_dataset(path; wind_factor=1.0, sun_factor=1.0)
         share = 0.2 .+ 0.7 ./ (1 .+ exp.(-1.8 .* cloud .- 0.3 .- 0.4 .* season))
         rsds[i, j, :] = sun_factor .* share .* clearsky_haurwitz.(cosd.(zenith))
     end
-    NCDataset(path, "c"; attrib=["title" => "Synthetic weather for the RenewableCF.jl tutorial"]) do ds
+    NCDataset(path, "c"; attrib=["title" => "Synthetic weather for the GridWeather.jl tutorial"]) do ds
         defVar(ds, "lon", collect(lon), ("lon",); attrib=["units" => "degrees_east"])
         defVar(ds, "lat", collect(lat), ("lat",); attrib=["units" => "degrees_north"])
         defVar(ds, "time", collect(time), ("time",); attrib=["units" => "hours since 2019-01-01 00:00:00"])

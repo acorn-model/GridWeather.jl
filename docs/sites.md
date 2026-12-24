@@ -4,7 +4,7 @@
 other table that `DataFrame` accepts:
 
 ```julia
-using RenewableCF, DataFrames
+using GridWeather, DataFrames
 
 sites = site_table(DataFrame(name = ["ridge", "shelf", "field", "roofs"],
                              kind = ["onshore_wind", "offshore_wind", "utility_pv", "distributed_pv"],

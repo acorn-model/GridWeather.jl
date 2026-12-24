@@ -7,7 +7,7 @@ The 8,760 UTC hours of a year, from 00:00 on 1 January to 23:00 on 31 December, 
 
 # Example
 ```julia
-using RenewableCF
+using GridWeather
 
 length(standard_hours(2020))    # 8760
 ```
@@ -38,7 +38,7 @@ The file has a column `datetime` and one column per plant. As ACORN expects, `da
 
 # Example
 ```julia
-using RenewableCF, DataFrames
+using GridWeather, DataFrames
 
 cf = DataFrame(time = standard_hours(2020), ridge = 0.4)
 write_sienna_series("wind_2020.csv", cf, 2020)

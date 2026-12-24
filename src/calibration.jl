@@ -29,7 +29,7 @@ A `DataFrame` with `time` and one column per plant, named by `name`.
 
 # Example
 ```julia
-using RenewableCF, DataFrames, Dates
+using GridWeather, DataFrames, Dates
 
 plants = DataFrame(name = ["a", "b"], capacity = [100.0, 50.0], online_date = [missing, Date(2019, 7, 1)])
 online_capacity(plants, [DateTime(2019, 6, 30), DateTime(2019, 7, 1)]).b    # [0.0, 50.0]
@@ -112,7 +112,7 @@ A named tuple with:
 
 # Example
 ```julia
-using RenewableCF, DataFrames, Dates
+using GridWeather, DataFrames, Dates
 
 t = collect(DateTime(2019, 1, 1):Hour(1):DateTime(2019, 12, 31, 23))
 weather = DataFrame(time = t, wind_speed = 6 .+ 3 .* sin.((1:8760) ./ 11), temperature = 283.0, pressure = 99_000.0)
@@ -230,7 +230,7 @@ factor instead. Scaling the irradiance keeps the output within the inverter's ra
 
 # Example
 ```julia
-using RenewableCF, DataFrames, Dates
+using GridWeather, DataFrames, Dates
 
 t = collect(DateTime(2019, 1, 1):Hour(1):DateTime(2019, 12, 31, 23))
 zenith = sun_position(42.6, -75.9, t; offset = Minute(-30)).zenith

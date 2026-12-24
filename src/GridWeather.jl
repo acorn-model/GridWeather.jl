@@ -1,5 +1,5 @@
 """
-    RenewableCF
+    GridWeather
 
 Hourly capacity factors of wind and solar PV plants from gridded weather data.
 
@@ -7,7 +7,7 @@ The package reads no dataset itself. It takes a table of sites ([`site_table`](@
 hourly weather with set column names and units (docs/weather.md). [`nearest_cells`](@ref) finds each site's grid cell in
 a dataset, and [`capacity_factors`](@ref) computes the output.
 """
-module RenewableCF
+module GridWeather
 
 using CSV
 using DataFrames

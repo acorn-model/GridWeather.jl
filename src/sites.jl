@@ -83,7 +83,7 @@ It stops with an error if a required column is missing, a name repeats, or a val
 
 # Example
 ```julia
-using RenewableCF, DataFrames
+using GridWeather, DataFrames
 
 sites = site_table(DataFrame(name = ["ridge", "field"], kind = ["onshore_wind", "utility_pv"],
                              latitude = [42.5, 42.6], longitude = [-76.0, -76.2]))

@@ -31,7 +31,7 @@ It stops with an error if a plant has no weather, if the tables' times differ, o
 
 # Example
 ```julia
-using RenewableCF, DataFrames, Dates
+using GridWeather, DataFrames, Dates
 
 sites = site_table(DataFrame(name = ["ridge", "field"], kind = ["onshore_wind", "utility_pv"],
                              latitude = [42.5, 42.6], longitude = [-76.0, -76.2]))

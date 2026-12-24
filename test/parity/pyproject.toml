@@ -1,7 +1,7 @@
 [project]
-name = "renewablecf-parity"
+name = "gridweather-parity"
 version = "0.0.0"
-description = "Reference implementations (pvlib, windpowerlib) for RenewableCF.jl's parity tests"
+description = "Reference implementations (pvlib, windpowerlib) for GridWeather.jl's parity tests"
 requires-python = ">=3.12,<3.13"
 dependencies = ["pvlib", "windpowerlib", "pandas", "numpy"]
 

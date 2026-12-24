@@ -1,6 +1,6 @@
 # Weather from a gridded dataset
 
-RenewableCF.jl works with the output of any climate model, reanalysis or weather model. The package does not open the
+GridWeather.jl works with the output of any climate model, reanalysis or weather model. The package does not open the
 dataset's files. You read the grid cells you need and put them in tables, one per site, with the column names and units
 below.
 
@@ -73,7 +73,7 @@ variable list](https://cordex.org/wp-content/uploads/2021/09/CORDEX_CMIP6_Data_R
 `nearest_cells` returns the indices of the nearest cells and their distances in km:
 
 ```julia
-using RenewableCF, NCDatasets, CSV, DataFrames, Dates
+using GridWeather, NCDatasets, CSV, DataFrames, Dates
 
 sites = site_table(CSV.File("sites.csv"))    # name, kind, latitude, longitude
 ds = NCDataset("weather_2019.nc")

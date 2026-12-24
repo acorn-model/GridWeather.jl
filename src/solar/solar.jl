@@ -18,7 +18,7 @@ refraction of the atmosphere, and the `azimuth`, east of north.
 
 # Example
 ```julia
-using RenewableCF, Dates
+using GridWeather, Dates
 
 sun = sun_position(42.5, -76.0, [DateTime(2019, 6, 21, 17)])
 sun.zenith, sun.azimuth    # ([19.1], [175.9])
@@ -64,7 +64,7 @@ replace them with `NaN` first.
 
 # Example
 ```julia
-using RenewableCF, DataFrames, Dates
+using GridWeather, DataFrames, Dates
 
 sites = site_table(DataFrame(name = ["field"], kind = ["utility_pv"], latitude = [42.5], longitude = [-76.0]))
 weather = DataFrame(time = DateTime(2019, 6, 21, 13):Hour(2):DateTime(2019, 6, 21, 17), ghi = [450.0, 750.0, 880.0],
@@ -98,7 +98,7 @@ A vector of capacity factors.
 
 # Example
 ```julia
-using RenewableCF, DataFrames
+using GridWeather, DataFrames
 
 sites = site_table(DataFrame(name = ["field"], kind = ["utility_pv"], latitude = [42.5], longitude = [-76.0]))
 pv_output(sites[1, :], [880.0], [24.0], [3.0], [172], [19.1], [19.1], [175.9])    # [0.747]
