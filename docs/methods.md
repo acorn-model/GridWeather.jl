@@ -1,5 +1,34 @@
 # Methods
 
+## Weather columns
+
+Every weather table needs `time` (UTC) and, by kind of plant, these columns:
+- wind: `wind_speed` (m/s) at `wind_height` m; `temperature` (K, at 2 m) and `pressure` (Pa, at the surface) for the
+  density correction, and `specific_humidity` (kg/kg) if available; `wind_speed_upper` at `upper_height` m for
+  `TwoHeightPowerLaw`; `obukhov_length` (m) for `MoninObukhov`; `roughness_length` (m) if it changes from hour to hour.
+- PV: `ghi` (W/m^2), `temperature` (K), `wind_speed` (m/s), and `dni` and `dhi` if available. For irradiance averaged
+  over the hour ending at the time stamp, pass `sun_offset = Minute(-30)`.
+
+## Defaults
+
+A site table needs `name`, `kind` (`onshore_wind`, `offshore_wind`, `utility_pv` or `distributed_pv`), `latitude` and
+`longitude`. The other parameters (`site_table`'s docstring lists them) default as follows:
+
+| Parameter | Default | Source |
+|---|---|---|
+| onshore turbine | `2020ATB_NREL_Reference_5.5MW_175`, 120 m hub | one of the land-based reference turbines of NREL's 2020 Annual Technology Baseline (`data/turbines/README.md`) |
+| offshore turbine | `2020ATB_NREL_Reference_15MW_240`, 150 m hub | one of the offshore reference turbines of the same |
+| wind losses | 0 | this package's choice, on the assumption that the calibration of wind speed absorbs the losses |
+| `utility_pv` tracking | single-axis tracking with backtracking, horizontal north-south axis | this package's choice |
+| `utility_pv` rotation limit and ground coverage ratio | 45°, 0.3 | PVWatts version 8's defaults (`cmod_pvwattsv8.cpp` in NREL's ssc, commit 1ce14b0) |
+| `distributed_pv` | fixed, 20° tilt, facing south | this package's choice |
+| DC-to-AC ratio | 1.1 | PVWatts version 8 |
+| inverter efficiency | 0.96 | PVWatts version 8 |
+| temperature coefficient of power | -0.37 %/°C | PVWatts version 8's standard module |
+| PV losses | 14.08 % | PVWatts' default losses (Dobos 2014; pvlib's `pvwatts_losses`) |
+| albedo | 0.25 | pvlib's default |
+| sky diffuse model | Perez et al. (1990) | PVWatts' model |
+
 ## Wind
 
 For each hour, `wind_capacity_factor` takes these steps:
