@@ -5,7 +5,8 @@ for energy modelers who need wind and solar series for a list of sites from a cl
 gridded dataset. The output is each plant's capacity factor: its output as a fraction of its rated capacity.
 
 The package reads no dataset itself. You give it a table of hourly weather for each site, with set column names and
-units, so the weather can come from any dataset that has hourly wind speed or solar irradiance.
+units, so the weather can come from any dataset that has hourly wind speed or solar irradiance. [Weather from a gridded
+dataset](docs/weather.md) shows how to make the tables from NetCDF files.
 
 ## Inputs and outputs
 
@@ -89,9 +90,13 @@ ordinary table, and only `write_sienna_series` uses ACORN's file format.
 
 ## Documentation
 
-- [Methods](docs/methods.md): the weather columns, the defaults, and the wind and PV models step by step.
+- [Weather from a gridded dataset](docs/weather.md): from NetCDF files to the weather tables, step by step.
+- [Site table](docs/sites.md): the columns, their defaults and the turbines.
+- [Capacity factors](docs/capacity_factors.md): the options, the wind profiles, your own power curve and ACORN's files.
 - [Calibration](docs/calibration.md): fitting the corrections to observed generation or to ground measurements.
-- [Checks](docs/parity.md): the comparison with pvlib and windpowerlib.
+- [Wind and PV models](docs/methods.md): the steps of each model.
+- Design notes, in `docs/design/`: the reasons for choices in the [models](docs/design/models.md) and the
+  [calibration](docs/design/calibration.md), and the [code and its checks](docs/design/code.md).
 
 To report a bug or propose a change, open an issue or a pull request at https://github.com/acorn-model/RenewableCF.jl.
 To run the tests from a clone:

@@ -12,7 +12,7 @@ const PV_KINDS = ("utility_pv", "distributed_pv")
 # mismatch 2 %, wiring 2 %, connections 0.5 %, light-induced degradation 1.5 %, nameplate 1 %, age 0 %, availability 3 %.
 const PVWATTS_LOSSES = 1 - prod(1 .- [2, 3, 0, 2, 2, 0.5, 1.5, 1, 0, 3] ./ 100)
 
-# Defaults for each kind. A missing column or a missing value in a site table takes these. docs/methods.md gives their
+# Defaults for each kind. A missing column or a missing value in a site table takes these. docs/sites.md gives their
 # sources.
 const WIND_DEFAULTS = (
     onshore_wind = (turbine = "2020ATB_NREL_Reference_5.5MW_175", losses = 0.0),

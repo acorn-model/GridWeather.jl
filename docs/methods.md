@@ -1,98 +1,67 @@
-# Methods
+# Wind and PV models
 
-## Weather columns
-
-Every weather table needs `time` (UTC) and, by kind of plant, these columns:
-- wind: `wind_speed` (m/s) at `wind_height` m; `temperature` (K, at 2 m) and `pressure` (Pa, at the surface) for the
-  density correction, and `specific_humidity` (kg/kg) if available; `wind_speed_upper` at `upper_height` m for
-  `TwoHeightPowerLaw`; `obukhov_length` (m) for `MoninObukhov`; `roughness_length` (m) if it changes from hour to hour.
-- PV: `ghi` (W/m^2), `temperature` (K), `wind_speed` (m/s), and `dni` and `dhi` if available. For irradiance averaged
-  over the hour ending at the time stamp, pass `sun_offset = Minute(-30)`.
-
-## Defaults
-
-A site table needs `name`, `kind` (`onshore_wind`, `offshore_wind`, `utility_pv` or `distributed_pv`), `latitude` and
-`longitude`. The other parameters (`site_table`'s docstring lists them) default as follows:
-
-| Parameter | Default | Source |
-|---|---|---|
-| onshore turbine | `2020ATB_NREL_Reference_5.5MW_175`, 120 m hub | one of the land-based reference turbines of NREL's 2020 Annual Technology Baseline (`data/turbines/README.md`) |
-| offshore turbine | `2020ATB_NREL_Reference_15MW_240`, 150 m hub | one of the offshore reference turbines of the same |
-| wind losses | 0 | this package's choice, on the assumption that the calibration of wind speed absorbs the losses |
-| `utility_pv` tracking | single-axis tracking with backtracking, horizontal north-south axis | this package's choice |
-| `utility_pv` rotation limit and ground coverage ratio | 45°, 0.3 | PVWatts version 8's defaults (`cmod_pvwattsv8.cpp` in NREL's ssc, commit 1ce14b0) |
-| `distributed_pv` | fixed, 20° tilt, facing south | this package's choice |
-| DC-to-AC ratio | 1.1 | PVWatts version 8 |
-| inverter efficiency | 0.96 | PVWatts version 8 |
-| temperature coefficient of power | -0.37 %/°C | PVWatts version 8's standard module |
-| PV losses | 14.08 % | PVWatts' default losses (Dobos 2014; pvlib's `pvwatts_losses`) |
-| albedo | 0.25 | pvlib's default |
-| sky diffuse model | Perez et al. (1990) | PVWatts' model |
+This page lists the steps that turn an hour of weather into a capacity factor. The docstrings of the functions named
+give their arguments and sources.
 
 ## Wind
 
-For each hour, `wind_capacity_factor` takes these steps:
-1. Wind speed at hub height, from one of five profiles: `AtHubHeight` (the dataset's wind is already at hub height),
-   `PowerLaw` (a fixed exponent, 1/7 by default), `TwoHeightPowerLaw` (an exponent fitted each hour to wind speeds at
-   two heights), `LogLaw` (neutral, with the site's roughness length) and `MoninObukhov` (the log law corrected for
-   stability with the Obukhov length; Paulson 1970 for unstable air, Beljaars and Holtslag 1991 for stable air).
-2. The calibration u' = max(a u + b, 0), with the site's `speed_scale` a and `speed_offset` b (1 and 0 unless the
-   site table gives them).
-3. IEC 61400-12-1's correction for air density, with the density at hub height: the power curve is read at
-   u (rho / 1.225)^(1/3).
-4. The turbine's power curve, smoothed for a fleet of turbines by averaging it over a Gaussian distribution of wind
-   speeds with standard deviation 0.6 + 0.2 u m/s (the smoothing windpowerlib names after Staffell and Pfenninger
-   2016), then the site's losses.
+`wind_capacity_factor` takes these steps for each hour:
 
-`TwoHeightPowerLaw` clamps its exponent to [0, 0.6] and uses 1/7 when either wind speed is below 0.5 m/s. These
-bounds are this package's choices.
+1. The wind speed is extrapolated to hub height with the [profile](capacity_factors.md#wind-profiles) you choose
+   (`hub_speed`).
+2. The calibration changes the speed u to `speed_scale` × u + `speed_offset`, or 0 if that is negative. Without a
+   [calibration](calibration.md), u stays as it is.
+3. The speed is corrected for the density of the air (`air_density`, `density_corrected_speed`). A power curve holds at
+   a density of 1.225 kg/m³. At another density ρ, the curve is read at the speed u × (ρ / 1.225)^(1/3), as in the
+   standard IEC 61400-12-1. The density at hub height comes from the temperature at 2 m, the surface pressure and the
+   humidity.
+4. The output is read from the smoothed power curve (`fleet_curve`), because a plant's turbines are in different winds
+   in the same hour. The smoothed curve is the average of the turbine's curve over a normal distribution of wind speeds
+   around u, with a standard deviation of 0.6 + 0.2 u m/s. With the default onshore turbine, it peaks at 0.97 of the
+   rating. At 25 m/s, where the single turbine stops, it still gives 0.49.
+5. The output is multiplied by 1 - `losses`.
 
-## Solar PV
+The profiles are:
 
-For each hour, `solar_capacity_factor` takes these steps. The default sky diffuse model, the DC output, the losses and
-the inverter are PVWatts version 5's (Dobos 2014); the other steps use the models named, as pvlib implements them:
-1. Global horizontal irradiance (GHI), and direct normal and diffuse horizontal irradiance (DNI and DHI) if the
-   weather table has them, times the site's `ghi_scale` (the calibration, 1 unless the site table gives it).
-2. The sun's position by NREL's Solar Position Algorithm (Reda and Andreas 2004), from SolarPosition.jl.
-3. DNI and DHI from GHI by Erbs et al. (1982), unless the weather table has them.
-4. The modules' orientation: fixed, or on a single-axis tracker with backtracking.
-5. Irradiance on the modules: beam, sky diffuse (Perez et al. 1990 by default, or Hay and Davies 1980, or an
-   isotropic sky) and ground-reflected.
-6. Reflection losses of the beam at the glass cover (De Soto et al. 2006).
-7. Cell temperature by Faiman (2008), DC output by PVWatts' linear model less the site's losses, and the inverter's
-   part-load efficiency and clipping at the AC rating.
+| Profile | Speed at height `z`, from the speed `u` at height `z_r` |
+|:---|:---|
+| `PowerLaw` | `u (z / z_r)^alpha` |
+| `TwoHeightPowerLaw` | the same, with `alpha = ln(u_upper / u) / ln(z_upper / z_r)` |
+| `LogLaw` | `u ln(z / z0) / ln(z_r / z0)`, with the roughness length `z0` |
+| `MoninObukhov` | the log law with stability terms: [Paulson (1970)](https://doi.org/10.1175/1520-0450%281970%29009%3C0857:TMROWS%3E2.0.CO;2) for unstable air, [Beljaars and Holtslag (1991)](https://doi.org/10.1175/1520-0450%281991%29030%3C0327:FPOLSF%3E2.0.CO;2) for stable air |
 
-## Calibration
+## PV
 
-`fit_wind` and `fit_pv` fit `speed_scale`, `speed_offset` and `ghi_scale` to the observed generation of a fleet of
-plants, and `calibrate_wind` sets `speed_scale` and `speed_offset` for other wind sites from a fitted bias. In place of
-`ghi_scale`, `fit_kc_mapping` and `correct_ghi` correct the distribution of a weather product's GHI against ground
-measurements, and `fit_pv_losses` then fits the PV losses to the observed generation. [calibration.md](calibration.md)
-describes the fits and the clear-sky index mapping.
+`solar_capacity_factor` takes these steps for each hour:
 
-## ACORN's series
+1. GHI, and DNI and DHI if the weather table has them, are multiplied by `ghi_scale`.
+2. The sun's position at the time stamp plus `sun_offset` comes from NREL's Solar Position Algorithm (`sun_position`;
+   [Reda and Andreas 2004](https://doi.org/10.1016/j.solener.2003.12.003)).
+3. If the table has only GHI, the model of [Erbs et al. (1982)](https://doi.org/10.1016/0038-092X%2882%2990302-4) splits
+   it into DNI and DHI (`erbs`).
+4. The modules' orientation is fixed, or that of a single-axis tracker (`singleaxis`).
+5. The irradiance on the modules is the sum of the direct beam, the diffuse sky and the light that the ground reflects.
+   The sky model is that of [Perez et al. (1990)](https://doi.org/10.1016/0038-092X%2890%2990055-H) by default
+   (`perez`), or that of Hay and Davies (`haydavies`), or an evenly bright sky (`isotropic`).
+6. The glass cover reflects part of the beam (`iam_physical`; [De Soto et al.
+   2006](https://doi.org/10.1016/j.solener.2005.06.010)).
+7. The cell temperature comes from the irradiance, the air temperature and the wind speed (`faiman`; [Faiman
+   2008](https://doi.org/10.1002/pip.813)).
+8. The DC output is proportional to the irradiance and falls as the cells get hotter (`pvwatts_dc`). It is multiplied by
+   1 - `losses`.
+9. The inverter turns DC into AC output, with its efficiency at part load (`pvwatts_inverter`). Output above the AC
+   rating is lost.
 
-`capacity_factors` computes the capacity factors of every site in a site table, and `write_sienna_series` writes them
-as ACORN's `wind_<year>.csv` or `solar_<year>.csv`: the year's 8,760 UTC hours with 29 February dropped, relabeled
-onto the 2019 calendar.
+An hour with the sun below the horizon gives 0.
 
-## Code layout
+The diffuse sky model, the DC output, the losses and the inverter are those of PVWatts version 5 ([Dobos
+2014](https://doi.org/10.2172/1158421)). The code follows pvlib's version of each step.
 
-Each exported function has a docstring. The source files hold:
+## Accuracy
 
-| File | Contents |
-|---|---|
-| `src/sites.jl` | site table and defaults |
-| `src/grid.jl` | great-circle distance; nearest grid cells on regular and curvilinear grids |
-| `src/wind/powercurve.jl` | power curves, the shipped turbines, smoothing for a fleet |
-| `src/wind/profile.jl` | wind speed at hub height |
-| `src/wind/density.jl` | air density at hub height; the IEC 61400-12-1 correction |
-| `src/wind/wind.jl` | a wind plant's capacity factors |
-| `src/solar/irradiance.jl` | extraterrestrial irradiance, Erbs, transposition, air mass, reflection losses |
-| `src/solar/orientation.jl` | single-axis tracking with backtracking |
-| `src/solar/pvsystem.jl` | cell temperature, DC output, inverter |
-| `src/solar/solar.jl` | the sun's position; a PV plant's capacity factors |
-| `src/solar/clearsky.jl` | clear-sky GHI; mapping of the clear-sky index onto ground measurements |
-| `src/capacity_factors.jl` | capacity factors of every site in a site table |
-| `src/calibration.jl` | capacity online; fitting the calibration terms and the PV losses to observed generation |
-| `src/sienna.jl` | ACORN's series format |
+The tests compare the smoothing, the power law, the log law and the PV model with windpowerlib and pvlib on made-up
+inputs. The largest difference in the output is 2e-9 of the plant's rating. The density correction, `TwoHeightPowerLaw`
+and `MoninObukhov` have tests of their own.
+
+These tests don't show how close the output is to that of actual plants, which depends on the weather data. [Design:
+code and checks](design/code.md) has the table.
