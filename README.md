@@ -1,124 +1,110 @@
 # RenewableCF.jl
 
-RenewableCF.jl computes hourly capacity factors (output as a fraction of the plant's rating) of wind and solar
-photovoltaic (PV) plants from gridded weather data, and writes them in the series format of
-[ACORN](https://github.com/acorn-model/ACORN.jl), a production-cost model of the New York grid.
+RenewableCF.jl computes the hourly output of wind and solar photovoltaic (PV) plants from gridded weather data. It is
+for energy modelers who need wind and solar series for a list of sites from a climate model, a reanalysis or another
+gridded dataset. The output is each plant's capacity factor: its output as a fraction of its rated capacity.
 
-## Purpose
+The package reads no dataset itself. You give it a table of hourly weather for each site, with set column names and
+units, so the weather can come from any dataset that has hourly wind speed or solar irradiance.
 
-Given a table of sites and an hourly weather table for each, the package computes each site's capacity factor hour by
-hour. Wind follows windpowerlib: wind speed at hub height, a correction for air density, and a power curve smoothed for
-a fleet of turbines. PV follows pvlib and NREL's PVWatts: the sun's position, irradiance on fixed or tracking modules,
-cell temperature, DC output and the inverter. The package can also calibrate wind speeds to an existing fleet's observed
-generation, as Staffell and Pfenninger (2016) do, calibrate irradiance in the same way, and correct a weather product's
-distribution of clear and cloudy hours against ground stations.
+## Inputs and outputs
 
-The package reads no weather dataset itself. Code written for each dataset picks each site's grid cell (for example
-with `nearest_cells`) and renames the dataset's variables to the columns listed under Getting Started;
-[ny-energy-transition](https://github.com/vsrikrish/ny-energy-transition) does this for the TGW simulations.
+| | Table | Contents |
+|:---|:---|:---|
+| Input | sites | each plant's name, kind, latitude and longitude; optionally its turbine, hub height, tracking, tilt and losses |
+| Input | weather, one table per site | hourly time stamps in UTC, with wind speed, air temperature and surface pressure for wind; global horizontal irradiance (GHI), air temperature and wind speed for PV |
+| Input, optional | observed generation | hourly, monthly or annual generation of existing plants, to calibrate to |
+| Output | capacity factors | a time column and one column per site |
+| Output, optional | a CSV file for [ACORN](https://github.com/acorn-model/ACORN.jl) | the 8,760 hours of one weather year |
 
-## Journal reference
+There are four kinds of plant: onshore wind, offshore wind, utility PV and distributed PV.
 
-None yet.
+## How it works
 
-## Data reference
+1. Pick the grid cells. `nearest_cells` finds the cells of a regular or curvilinear grid nearest to each site.
+2. Make the weather tables. You read those cells from your dataset, rename its variables and convert their units.
+3. Compute the capacity factors with `capacity_factors`:
+   - for wind, it extrapolates the wind speed to hub height with one of five profiles, corrects it for air density, and
+     reads the output from the turbine's power curve, smoothed to represent a group of turbines;
+   - for PV, it computes the sun's position, the irradiance on fixed or tracking modules, the cell temperature, the DC
+     output and the inverter's output.
+4. If you have observed generation, calibrate. The package fits a correction of the wind speed or the irradiance to
+   existing plants, and you can apply it to other sites.
 
-The package ships the power curves of nine turbines from NREL's turbine-models repository (Duffy 2020,
-doi:10.11578/dc.20210112.1, BSD 3-Clause license), in `data/turbines/`; `data/turbines/README.md` gives the commit
-they come from. It reads no other data: the weather comes from the caller.
+The wind model follows [windpowerlib](https://github.com/wind-python/windpowerlib), and the PV model follows
+[pvlib](https://github.com/pvlib/pvlib-python) and NREL's PVWatts. The tests compare the smoothing, two of the wind
+profiles and the PV model with the two Python libraries.
+
+The package ships the power curves of nine turbines. It ships no calibration, since a correction belongs to one weather
+dataset and one region.
+
+## What it leaves out
+
+- Wakes, icing, snow and outages. Each plant has one constant loss fraction, which has to include them.
+- Weather finer than the dataset's grid. A site gets the weather of the cell you pick for it.
+- Curtailment and the limits of the power grid.
 
 ## Installation
 
-### Dependencies
-
-The package needs Julia 1.10 or later. The direct dependencies outside Julia's standard library, at the versions
-resolved with Julia 1.12.5:
-
-| Package | Version | Repository Link | DOI |
-|---|---|---|---|
-| CSV.jl | 0.10.17 | [JuliaData/CSV.jl](https://github.com/JuliaData/CSV.jl) | -- |
-| DataFrames.jl | 1.8.3 | [JuliaData/DataFrames.jl](https://github.com/JuliaData/DataFrames.jl) | [10.18637/jss.v107.i04](https://doi.org/10.18637/jss.v107.i04) |
-| SolarPosition.jl | 0.5.1 | [JuliaAstro/SolarPosition.jl](https://github.com/JuliaAstro/SolarPosition.jl) | -- |
-
-The parity tests' reference results (`test/reference/`) come from pvlib 0.16.1 and windpowerlib 0.2.2, in a Python
-3.12 environment locked in `test/parity/uv.lock`.
-
-### Instructions
-
-The package is not registered. Add it to a project from GitHub:
+The package needs Julia 1.10 or later. It is not in Julia's General registry, so add it from GitHub:
 
 ```
 julia --project=<your project> -e 'using Pkg; Pkg.add(url="https://github.com/acorn-model/RenewableCF.jl")'
 ```
 
-For a release, give its tag: `Pkg.add(url="https://github.com/acorn-model/RenewableCF.jl", rev="v0.2.0")`. To
-change the package, use a local clone with `Pkg.develop(path="<path to the clone>")`.
+Add `rev="v0.2.0"` to get a given version.
 
-From this repository's root, `julia --project=. test/runtests.jl` runs the tests; `Pkg.test()` runs the same tests in
-a fresh environment.
+## Example
 
-## Getting Started
+One day of made-up weather for a wind plant and a PV plant:
 
 ```julia
 using RenewableCF, DataFrames, Dates
 
-sites = site_table(DataFrame(name = ["gen_1", "gen_2"], kind = ["onshore_wind", "utility_pv"],
-                             latitude = [42.5, 42.5], longitude = [-76.0, -76.0]))
+sites = site_table(DataFrame(name = ["ridge", "field"], kind = ["onshore_wind", "utility_pv"],
+                             latitude = [42.5, 42.6], longitude = [-76.0, -76.2]))
 
-# one hour of weather at the sites' grid cell; a real table has every hour of a year
-cell = DataFrame(time = [DateTime(2019, 6, 21, 17)], wind_speed = [7.0], temperature = [293.0],
-                 pressure = [98000.0], ghi = [850.0])
+hour = 0:23
+weather = DataFrame(time = DateTime(2019, 6, 21) .+ Hour.(hour),             # UTC
+                    wind_speed = 6 .+ 2 .* cospi.((hour .- 6) ./ 12),        # m/s, 10 m above the ground
+                    temperature = 293 .+ 5 .* cospi.((hour .- 20) ./ 12),    # K
+                    pressure = fill(98_000.0, 24),                           # Pa
+                    ghi = max.(0, 850 .* cospi.((hour .- 17) ./ 15)))        # W/m^2
 
-cf = capacity_factors(sites, Dict("gen_1" => cell, "gen_2" => cell); profile = PowerLaw(), wind_height = 10)
-
-# with a full year: write_sienna_series("time_series/historical/wind_2019.csv", cf, 2019; sites = ["gen_1"])
+cf = capacity_factors(sites, Dict("ridge" => weather, "field" => weather);
+                      profile = PowerLaw(), wind_height = 10)
 ```
 
-Every weather table needs `time` (UTC) and, by kind of plant, these columns:
-- wind: `wind_speed` (m/s) at `wind_height` m; `temperature` (K, at 2 m) and `pressure` (Pa, at the surface) for the
-  density correction, and `specific_humidity` (kg/kg) if available; `wind_speed_upper` at `upper_height` m for
-  `TwoHeightPowerLaw`; `obukhov_length` (m) for `MoninObukhov`; `roughness_length` (m) if it changes from hour to hour.
-- PV: `ghi` (W/m^2), `temperature` (K), `wind_speed` (m/s), and `dni` and `dhi` if available. For irradiance averaged
-  over the hour ending at the time stamp, pass `sun_offset = Minute(-30)`.
+`cf` has the columns `time`, `ridge` and `field`. With a whole year of weather, this writes the file that ACORN reads:
 
-### Defaults
+```julia
+write_sienna_series("wind_2019.csv", cf, 2019; sites = ["ridge"])
+```
 
-A site table needs `name`, `kind` (`onshore_wind`, `offshore_wind`, `utility_pv` or `distributed_pv`), `latitude` and
-`longitude`. The other parameters (`site_table`'s docstring lists them) default as follows:
+## With ACORN and other models
 
-| Parameter | Default | Source |
-|---|---|---|
-| onshore turbine | `2020ATB_NREL_Reference_5.5MW_175`, 120 m hub | one of the land-based reference turbines of NREL's 2020 Annual Technology Baseline (`data/turbines/README.md`) |
-| offshore turbine | `2020ATB_NREL_Reference_15MW_240`, 150 m hub | one of the offshore reference turbines of the same |
-| wind losses | 0 | this package's choice, on the assumption that the calibration of wind speed absorbs the losses |
-| `utility_pv` tracking | single-axis tracking with backtracking, horizontal north-south axis | this package's choice |
-| `utility_pv` rotation limit and ground coverage ratio | 45°, 0.3 | PVWatts version 8's defaults (`cmod_pvwattsv8.cpp` in NREL's ssc, commit 1ce14b0) |
-| `distributed_pv` | fixed, 20° tilt, facing south | this package's choice |
-| DC-to-AC ratio | 1.1 | PVWatts version 8 |
-| inverter efficiency | 0.96 | PVWatts version 8 |
-| temperature coefficient of power | -0.37 %/°C | PVWatts version 8's standard module |
-| PV losses | 14.08 % | PVWatts' default losses (Dobos 2014; pvlib's `pvwatts_losses`) |
-| albedo | 0.25 | pvlib's default |
-| sky diffuse model | Perez et al. (1990) | PVWatts' model |
+[ACORN](https://github.com/acorn-model/ACORN.jl) is a model of New York's power grid that simulates its least-cost
+operation hour by hour. It takes wind and solar capacity factors as inputs. The package works without it: `cf` is an
+ordinary table, and only `write_sienna_series` uses ACORN's file format.
 
-### Further documentation
+## Documentation
 
-- [docs/methods.md](docs/methods.md): the wind and PV models step by step, and the code layout;
-- [docs/calibration.md](docs/calibration.md): fitting the calibration terms to observed generation, and the clear-sky
-  index mapping;
-- [docs/parity.md](docs/parity.md): the checks against pvlib and windpowerlib.
+- [Methods](docs/methods.md): the weather columns, the defaults, and the wind and PV models step by step.
+- [Calibration](docs/calibration.md): fitting the corrections to observed generation or to ground measurements.
+- [Checks](docs/parity.md): the comparison with pvlib and windpowerlib.
 
-## Contribution Guidelines
+To report a bug or propose a change, open an issue or a pull request at https://github.com/acorn-model/RenewableCF.jl.
+To run the tests from a clone:
 
-Propose changes as pull requests to https://github.com/acorn-model/RenewableCF.jl.
+```
+julia --project=. -e 'using Pkg; Pkg.test()'
+```
 
-## API Reference
+## Sources and license
 
-There is no API documentation site yet. Each exported function has a docstring; [docs/methods.md](docs/methods.md)
-lists the source files.
+The power curves in `data/turbines/` come from NREL's turbine-models repository ([Duffy
+2020](https://doi.org/10.11578/dc.20210112.1)). The package holds no weather or generation data.
 
-## License
-
-RenewableCF.jl is released under the MIT license (`LICENSE`). The functions in `src/solar/` follow pvlib's
-implementations (BSD 3-Clause) closely, and the smoothing and the power and log laws follow windpowerlib's (MIT); their
-licenses are in `licenses/`, with the turbine-models license.
+RenewableCF.jl is released under the MIT license (`LICENSE`). The PV functions follow pvlib's code closely, and the
+smoothing of the power curves and two of the wind profiles follow windpowerlib's. Their licenses and that of
+turbine-models are in `licenses/`.
