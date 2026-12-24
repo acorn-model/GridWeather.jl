@@ -2,10 +2,15 @@
 # Each function follows the pvlib function of the same name (pvlib 0.16.1), so that test/reference can check them.
 
 """
-    extra_radiation(dayofyear; solar_constant = 1366.1)
+    extra_radiation(dayofyear; solar_constant = 1366.1) -> Float64
 
-Extraterrestrial normal irradiance (W/m^2) on day `dayofyear` (1 to 366), by Spencer's (1971) series for the Earth's
-orbit (pvlib's `get_extra_radiation`, method `"spencer"`).
+Irradiance (W/m^2) above the atmosphere on a surface that faces the sun, on day `dayofyear` (1 to 366). It uses
+Spencer's (1971) series for the Earth's orbit (pvlib's `get_extra_radiation`, method `"spencer"`).
+
+# Example
+```julia
+extra_radiation(172)    # 1321.6
+```
 """
 function extra_radiation(doy::Integer; solar_constant = 1366.1)
     B = (2.0 * π / 365.0) * (doy - 1)
@@ -16,9 +21,26 @@ end
 """
     erbs(ghi, zenith, dni_extra; min_cos_zenith = 0.065, max_zenith = 87.0) -> (dni, dhi)
 
-Direct normal and diffuse horizontal irradiance from global horizontal irradiance `ghi` (W/m^2) and the true solar
-`zenith` (degrees), by Erbs, Klein and Duffie's (1982, doi:10.1016/0038-092X(82)90302-4) diffuse fraction as a function
-of the clearness index (pvlib's `erbs`). For zenith angles above `max_zenith`, all of `ghi` is diffuse.
+Split global horizontal irradiance into direct normal and diffuse horizontal irradiance.
+
+The model of [Erbs, Klein and Duffie (1982)](https://doi.org/10.1016/0038-092X%2882%2990302-4) gives the diffuse share
+from the clearness index, the ratio of `ghi` to the irradiance above the atmosphere (pvlib's `erbs`).
+
+# Arguments
+- `ghi`: global horizontal irradiance, W/m^2.
+- `zenith`: the sun's true zenith angle, degrees.
+- `dni_extra`: irradiance above the atmosphere, W/m^2 ([`extra_radiation`](@ref)).
+- `min_cos_zenith`: lower bound of the zenith angle's cosine in the clearness index.
+- `max_zenith`: at zenith angles above this (degrees), all of `ghi` is diffuse.
+
+# Returns
+A named tuple with `dni` and `dhi`, in W/m^2.
+
+# Example
+```julia
+split = erbs(600.0, 40.0, extra_radiation(172))
+split.dni, split.dhi    # (426, 273)
+```
 """
 function erbs(ghi, zenith, dni_extra; min_cos_zenith = 0.065, max_zenith = 87.0)
     kt = ghi / (dni_extra * max(cosd(zenith), min_cos_zenith))
@@ -39,9 +61,15 @@ function erbs(ghi, zenith, dni_extra; min_cos_zenith = 0.065, max_zenith = 87.0)
 end
 
 """
-    aoi_projection(surface_tilt, surface_azimuth, solar_zenith, solar_azimuth)
+    aoi_projection(surface_tilt, surface_azimuth, solar_zenith, solar_azimuth) -> Float64
 
-Cosine of the angle of incidence of the sun's beam on a surface (all angles in degrees), clamped to [-1, 1].
+Cosine of the angle between the sun's beam and the normal of a surface, between -1 and 1. The four angles are in
+degrees; azimuths are east of north. [`aoi`](@ref) gives the angle itself.
+
+# Example
+```julia
+aoi_projection(20, 180, 40, 180)    # 0.94
+```
 """
 function aoi_projection(tilt, surface_azimuth, zenith, azimuth)
     p = cosd(tilt) * cosd(zenith) + sind(tilt) * sind(zenith) * cosd(azimuth - surface_azimuth)
@@ -49,31 +77,61 @@ function aoi_projection(tilt, surface_azimuth, zenith, azimuth)
 end
 
 """
-    aoi(surface_tilt, surface_azimuth, solar_zenith, solar_azimuth)
+    aoi(surface_tilt, surface_azimuth, solar_zenith, solar_azimuth) -> Float64
 
-Angle of incidence (degrees) of the sun's beam on a surface.
+Angle of incidence (degrees): the angle between the sun's beam and the normal of a surface. The four angles are in
+degrees; azimuths are east of north.
+
+# Example
+```julia
+aoi(20, 180, 40, 180)    # 20.0
+```
 """
 aoi(tilt, surface_azimuth, zenith, azimuth) = rad2deg(acos(aoi_projection(tilt, surface_azimuth, zenith, azimuth)))
 
 """
-    ground_diffuse(surface_tilt, ghi, albedo)
+    ground_diffuse(surface_tilt, ghi, albedo) -> Float64
 
-Irradiance (W/m^2) reflected from the ground onto a surface tilted `surface_tilt` degrees (isotropic reflection).
+Irradiance (W/m^2) that the ground reflects onto a surface tilted by `surface_tilt` degrees. `ghi` is the global
+horizontal irradiance (W/m^2) and `albedo` the share that the ground reflects, equally in all directions.
+
+# Example
+```julia
+ground_diffuse(20, 600.0, 0.25)    # 4.52
+```
 """
 ground_diffuse(tilt, ghi, albedo) = ghi * albedo * (1 - cos(deg2rad(tilt))) * 0.5
 
 """
-    isotropic(surface_tilt, dhi)
+    isotropic(surface_tilt, dhi) -> Float64
 
-Sky diffuse irradiance on a tilted surface (W/m^2) from an isotropic sky.
+Diffuse irradiance (W/m^2) from the sky on a surface tilted by `surface_tilt` degrees, if the sky is evenly bright.
+`dhi` is the diffuse horizontal irradiance (W/m^2). A site table selects it with `transposition = "isotropic"`.
+
+# Example
+```julia
+isotropic(20, 200.0)    # 194.0
+```
 """
 isotropic(tilt, dhi) = dhi * (1 + cosd(tilt)) * 0.5
 
 """
-    haydavies(surface_tilt, surface_azimuth, dhi, dni, dni_extra, solar_zenith, solar_azimuth)
+    haydavies(surface_tilt, surface_azimuth, dhi, dni, dni_extra, solar_zenith, solar_azimuth) -> Float64
 
-Sky diffuse irradiance on a tilted surface (W/m^2) by Hay and Davies' (1980) model: an isotropic part and a
-circumsolar part weighted by the anisotropy index dni / dni_extra (pvlib's `haydavies`).
+Diffuse irradiance (W/m^2) from the sky on a tilted surface, by Hay and Davies' (1980) model (pvlib's `haydavies`).
+
+Part of the diffuse light comes from around the sun, and the rest from an evenly bright sky. The share around the sun is
+`dni` / `dni_extra`. A site table selects this model with `transposition = "haydavies"`.
+
+# Arguments
+- `surface_tilt`, `surface_azimuth`, `solar_zenith`, `solar_azimuth`: degrees; azimuths are east of north.
+- `dhi`, `dni`: diffuse horizontal and direct normal irradiance, W/m^2.
+- `dni_extra`: irradiance above the atmosphere, W/m^2 ([`extra_radiation`](@ref)).
+
+# Example
+```julia
+haydavies(20, 180, 200.0, 500.0, extra_radiation(172), 40, 180)    # 213
+```
 """
 function haydavies(tilt, surface_azimuth, dhi, dni, dni_extra, zenith, azimuth)
     cos_tt = max(aoi_projection(tilt, surface_azimuth, zenith, azimuth), 0.0)
@@ -99,11 +157,22 @@ const PEREZ_1990 = [
 const PEREZ_EPSILON_EDGES = [0.0, 1.065, 1.23, 1.5, 1.95, 2.8, 4.5, 6.2]
 
 """
-    perez(surface_tilt, surface_azimuth, dhi, dni, dni_extra, solar_zenith, solar_azimuth, airmass)
+    perez(surface_tilt, surface_azimuth, dhi, dni, dni_extra, solar_zenith, solar_azimuth, airmass) -> Float64
 
-Sky diffuse irradiance on a tilted surface (W/m^2) by Perez et al.'s (1990, doi:10.1016/0038-092X(90)90055-H) model
-with their all-sites composite coefficients (pvlib's `perez` with `model = "allsitescomposite1990"`). `airmass` is the
-relative air mass ([`relative_airmass`](@ref)); `NaN` air mass (sun below the horizon) gives 0.
+Diffuse irradiance (W/m^2) from the sky on a tilted surface, by the model of [Perez et al.
+(1990)](https://doi.org/10.1016/0038-092X%2890%2990055-H) with their all-sites composite coefficients (pvlib's `perez`
+with `model = "allsitescomposite1990"`). The package uses it by default.
+
+# Arguments
+- `surface_tilt`, `surface_azimuth`, `solar_zenith`, `solar_azimuth`: degrees; azimuths are east of north.
+- `dhi`, `dni`: diffuse horizontal and direct normal irradiance, W/m^2.
+- `dni_extra`: irradiance above the atmosphere, W/m^2 ([`extra_radiation`](@ref)).
+- `airmass`: relative air mass ([`relative_airmass`](@ref)). `NaN`, for a sun below the horizon, gives 0.
+
+# Example
+```julia
+perez(20, 180, 200.0, 500.0, extra_radiation(172), 40, 180, relative_airmass(40))    # 236
+```
 """
 function perez(tilt, surface_azimuth, dhi, dni, dni_extra, zenith, azimuth, airmass)
     isnan(airmass) && return 0.0
@@ -125,10 +194,16 @@ function perez(tilt, surface_azimuth, dhi, dni, dni_extra, zenith, azimuth, airm
 end
 
 """
-    relative_airmass(zenith)
+    relative_airmass(zenith) -> Float64
 
-Relative optical air mass at the apparent solar `zenith` (degrees) by Kasten and Young (1989,
-doi:10.1364/AO.28.004735); `NaN` for a zenith above 90 degrees (pvlib's `get_relative_airmass`).
+Relative optical air mass: the length of the sunlight's path through the atmosphere, relative to a sun straight
+overhead. `zenith` is the sun's apparent zenith angle (degrees). It is `NaN` for a zenith angle above 90 degrees. The
+formula is that of [Kasten and Young (1989)](https://doi.org/10.1364/AO.28.004735) (pvlib's `get_relative_airmass`).
+
+# Example
+```julia
+relative_airmass(60)    # 1.99
+```
 """
 function relative_airmass(zenith)
     zenith > 90 && return NaN
@@ -136,12 +211,23 @@ function relative_airmass(zenith)
 end
 
 """
-    iam_physical(aoi; n = 1.526, K = 4.0, L = 0.002)
+    iam_physical(aoi; n = 1.526, K = 4.0, L = 0.002) -> Float64
 
-Incidence angle modifier of a module's glass cover: the fraction of beam irradiance at angle of incidence `aoi`
-(degrees) transmitted, relative to normal incidence, from Fresnel reflection (averaged over polarizations) and
-absorption in glass of refractive index `n`, extinction coefficient `K` (1/m) and thickness `L` (m) (De Soto et al.
-2006, doi:10.1016/j.solener.2005.06.010; pvlib's `iam.physical` without an anti-reflective coating).
+Share of the direct beam that passes a module's glass cover, relative to a beam that hits it head-on.
+
+The model has Fresnel reflection, averaged over the polarizations, and absorption in the glass ([De Soto et al.
+2006](https://doi.org/10.1016/j.solener.2005.06.010); pvlib's `iam.physical` without an anti-reflective coating).
+
+# Arguments
+- `aoi`: angle of incidence, degrees ([`aoi`](@ref)).
+- `n`: refractive index of the glass.
+- `K`: extinction coefficient of the glass, 1/m.
+- `L`: thickness of the glass, m.
+
+# Example
+```julia
+iam_physical(20), iam_physical(70)    # (1.0, 0.86)
+```
 """
 function iam_physical(aoi; n = 1.526, K = 4.0, L = 0.002)
     n1, n2 = 1.0, n

@@ -3,7 +3,14 @@
 """
     standard_hours(year) -> Vector{DateTime}
 
-The 8,760 UTC hours of `year` from 00:00 on 1 January, with 29 February removed in a leap year.
+The 8,760 UTC hours of a year, from 00:00 on 1 January to 23:00 on 31 December, without 29 February.
+
+# Example
+```julia
+using RenewableCF
+
+length(standard_hours(2020))    # 8760
+```
 """
 function standard_hours(year::Integer)
     hours = collect(DateTime(year, 1, 1):Hour(1):DateTime(year, 12, 31, 23))
@@ -11,13 +18,31 @@ function standard_hours(year::Integer)
 end
 
 """
-    write_sienna_series(path, cf, year; sites = nothing)
+    write_sienna_series(path, cf, year; sites = nothing) -> path
 
-Write the capacity factors `cf` (from [`capacity_factors`](@ref)) for weather year `year` as an ACORN series file,
-such as `time_series/<climate>/wind_<year>.csv` or `solar_<year>.csv`: a `datetime` column with the year's 8,760
-standard hours ([`standard_hours`](@ref)) relabeled onto the 2019 calendar (`yyyy-mm-dd HH:MM:SS`), then one column
-per plant. `sites` picks and orders the plant columns (all of them by default). `cf` must hold every standard hour of
-`year`, and no missing values; other hours (29 February, other years) are dropped.
+Write one weather year of capacity factors as a CSV file that ACORN reads, such as
+`time_series/<climate>/wind_<year>.csv` or `solar_<year>.csv`.
+
+# Arguments
+- `path`: the file to write. Its folder is created if it doesn't exist.
+- `cf`: a table from [`capacity_factors`](@ref). It needs every hour that [`standard_hours`](@ref) lists for `year`.
+  Other hours are left out.
+- `year`: the weather year.
+- `sites`: names of the plants to write, in order. The default writes all of them.
+
+The file has a column `datetime` and one column per plant. As ACORN expects, `datetime` runs through 2019
+(`2019-01-01 00:00:00` to `2019-12-31 23:00:00`) whatever the weather year.
+
+# Returns
+`path`. It stops with an error if `cf` lacks an hour of the year, or if a value is `NaN` or `missing`.
+
+# Example
+```julia
+using RenewableCF, DataFrames
+
+cf = DataFrame(time = standard_hours(2020), ridge = 0.4)
+write_sienna_series("wind_2020.csv", cf, 2020)
+```
 """
 function write_sienna_series(path::AbstractString, cf::AbstractDataFrame, year::Integer; sites = nothing)
     names_out = sites === nothing ? setdiff(names(cf), ["time"]) : String.(collect(sites))

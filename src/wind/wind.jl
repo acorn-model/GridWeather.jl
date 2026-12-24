@@ -5,7 +5,13 @@ const _SMOOTHED = Dict{String, PowerCurve}()
 """
     fleet_curve(turbine) -> PowerCurve
 
-The shipped turbine curve `turbine` smoothed with [`smooth`](@ref)'s defaults (computed once and kept).
+A shipped turbine's power curve smoothed with the defaults of [`smooth`](@ref). [`wind_capacity_factor`](@ref) uses it
+unless you pass `smoothing = false`. The curve is computed once in a session and kept.
+
+# Example
+```julia
+maximum(fleet_curve("2020ATB_NREL_Reference_5.5MW_175").power)    # 0.972
+```
 """
 fleet_curve(name::AbstractString) = get!(() -> smooth(turbine_curve(name)), _SMOOTHED, String(name))
 
@@ -17,23 +23,43 @@ _column(w, c::Symbol) = _has(w, c) ? Float64.(getproperty(w, c)) :
     wind_capacity_factor(site, weather; profile, wind_height, upper_height = nothing, density = true,
                          smoothing = true) -> Vector{Float64}
 
-Hourly capacity factors of the wind plant `site` (a row of [`site_table`](@ref)) from `weather`, a table with one row
-per hour and these columns:
+Hourly capacity factors of one wind plant. [`capacity_factors`](@ref) computes a whole site table.
 
-- `wind_speed` (m/s) at `wind_height` m;
-- `temperature` (K, at 2 m) and `pressure` (Pa, at the surface), when `density` is true; `specific_humidity` (kg/kg)
-  if present;
-- `wind_speed_upper` (m/s) at `upper_height` m, for [`TwoHeightPowerLaw`](@ref);
-- `obukhov_length` (m), for [`MoninObukhov`](@ref);
-- `roughness_length` (m), for [`LogLaw`](@ref) and [`MoninObukhov`](@ref), if it changes from hour to hour; otherwise
-  the site's `roughness_length` is used.
+# Arguments
+- `site`: a row of a [`site_table`](@ref), of an onshore or offshore wind plant.
+- `weather`: a table with one row per hour and the columns below.
+- `profile`: a [`WindProfile`](@ref), such as `PowerLaw()`.
+- `wind_height`: height (m) of the weather table's `wind_speed`.
+- `upper_height`: height (m) of `wind_speed_upper`, for [`TwoHeightPowerLaw`](@ref).
+- `density`: whether to correct the wind speed for the air's density.
+- `smoothing`: whether to smooth the power curve to represent a group of turbines ([`fleet_curve`](@ref)).
 
-Each hour: wind speed at the site's hub height from `profile` (a [`WindProfile`](@ref)); the calibration
-u' = max(speed_scale u + speed_offset, 0) with the site's terms ([`fit_wind`](@ref) fits them to a fleet's
-generation, and [`calibrate_wind`](@ref) sets them from a fitted bias); with `density`, the IEC 61400-12-1 correction
-for air density at hub height ([`air_density`](@ref), [`density_corrected_speed`](@ref)); the turbine's power curve,
-smoothed for a fleet of turbines with `smoothing` ([`fleet_curve`](@ref)); and the site's `losses`. A missing input
-gives `NaN`.
+| Column of `weather` | Needed |
+|:---|:---|
+| `wind_speed`, m/s | always |
+| `temperature`, K at 2 m, and `pressure`, Pa at the surface | with `density = true` |
+| `specific_humidity`, kg/kg | no; used with `density = true` if present |
+| `wind_speed_upper`, m/s | by `TwoHeightPowerLaw` |
+| `obukhov_length`, m | by [`MoninObukhov`](@ref) |
+| `roughness_length`, m | by [`LogLaw`](@ref) and `MoninObukhov`, unless the site table has it |
+
+In each hour, the wind speed is extrapolated to hub height ([`hub_speed`](@ref)) and gets the calibration,
+max(`speed_scale` u + `speed_offset`, 0), and the density correction ([`density_corrected_speed`](@ref)). The output is
+read from the power curve and reduced by the plant's `losses`.
+
+# Returns
+A vector with the output of each hour as a fraction of the plant's rating. An hour with a `NaN` input gives `NaN`. A
+column with `missing` values causes an error, so replace them with `NaN` first.
+
+# Example
+```julia
+using RenewableCF, DataFrames
+
+sites = site_table(DataFrame(name = ["ridge"], kind = ["onshore_wind"], latitude = [42.5], longitude = [-76.0]))
+weather = DataFrame(wind_speed = [4.0, 6.0, 8.0], temperature = [280.0, 281.0, 282.0],
+                    pressure = [98_000.0, 98_000.0, 98_000.0])
+wind_capacity_factor(sites[1, :], weather; profile = PowerLaw(), wind_height = 10)    # [0.239, 0.635, 0.879]
+```
 """
 function wind_capacity_factor(site, w; profile::WindProfile, wind_height::Real, upper_height = nothing,
                               density::Bool = true, smoothing::Bool = true)

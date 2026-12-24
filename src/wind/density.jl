@@ -6,12 +6,24 @@ const LAPSE_RATE = 0.0065   # standard atmosphere's temperature lapse rate, K/m
 const RHO_STANDARD = 1.225  # density of the standard atmosphere at sea level, kg/m^3
 
 """
-    air_density(temperature, pressure, z_hub; specific_humidity = 0.0, z_temperature = 2.0)
+    air_density(temperature, pressure, z_hub; specific_humidity = 0.0, z_temperature = 2.0) -> Float64
 
-Air density (kg/m^3) at `z_hub` m above the ground, from `temperature` (K) at `z_temperature` m and surface
-`pressure` (Pa). Temperature falls at the standard lapse rate (6.5 K/km) and pressure follows the hypsometric equation
-with the layer's mean virtual temperature; `specific_humidity` (kg/kg) sets the virtual temperature,
-T_v = T (1 + 0.608 q).
+Air density (kg/m^3) at a height above the ground, from the weather near the ground.
+
+# Arguments
+- `temperature`: air temperature (K) at the height `z_temperature` (m).
+- `pressure`: air pressure at the surface (Pa).
+- `z_hub`: the height (m) to compute the density at.
+- `specific_humidity`: kg/kg.
+
+The temperature falls with height at the standard lapse rate, 6.5 K/km, and the pressure follows the hypsometric
+equation with the layer's mean virtual temperature. Humidity enters through the virtual temperature,
+`T_v = T (1 + 0.608 q)`.
+
+# Example
+```julia
+air_density(288.15, 101325.0, 100.0)    # 1.213
+```
 """
 function air_density(T, p, z_hub; specific_humidity = 0.0, z_temperature = 2.0)
     T_hub = T - LAPSE_RATE * (z_hub - z_temperature)
@@ -22,10 +34,18 @@ function air_density(T, p, z_hub; specific_humidity = 0.0, z_temperature = 2.0)
 end
 
 """
-    density_corrected_speed(u, rho)
+    density_corrected_speed(u, rho) -> Float64
 
-The wind speed at which a power curve measured at the standard density (1.225 kg/m^3) gives a pitch-regulated
-turbine's output at density `rho`: u (rho / 1.225)^(1/3), the normalization of IEC 61400-12-1.
+The wind speed at which to read a power curve when the air's density is `rho` (kg/m^3) and the wind speed is `u` (m/s):
+u (rho / 1.225)^(1/3).
+
+A power curve holds at the standard density, 1.225 kg/m^3. This is the correction of IEC 61400-12-1 for turbines that
+control their power by pitching the blades.
+
+# Example
+```julia
+density_corrected_speed(8.0, 1.10)    # 7.72
+```
 """
 density_corrected_speed(u, ρ) = u * _density_factor(ρ)
 

@@ -3,9 +3,26 @@
 """
     sun_position(latitude, longitude, times; offset = Minute(0)) -> (zenith, apparent_zenith, azimuth)
 
-The sun's true and apparent (refraction-corrected) zenith and its azimuth (degrees east of north) at `times` (UTC) plus
-`offset`, by NREL's Solar Position Algorithm (Reda and Andreas 2004, doi:10.1016/j.solener.2003.12.003) in
-SolarPosition.jl, with pvlib's defaults (ΔT = 67 s, 101325 Pa, 12 °C).
+The sun's position at one place, by NREL's Solar Position Algorithm ([Reda and Andreas
+2004](https://doi.org/10.1016/j.solener.2003.12.003)), from SolarPosition.jl with pvlib's defaults (ΔT = 67 s, 101325
+Pa, 12 °C).
+
+# Arguments
+- `latitude`, `longitude`: degrees north and east.
+- `times`: a vector of `DateTime`s in UTC.
+- `offset`: added to `times`. `Minute(-30)` gives the position at the middle of the hour that ends at each time.
+
+# Returns
+A named tuple of vectors in degrees: the true `zenith` angle, the `apparent_zenith` angle, which includes the
+refraction of the atmosphere, and the `azimuth`, east of north.
+
+# Example
+```julia
+using RenewableCF, Dates
+
+sun = sun_position(42.5, -76.0, [DateTime(2019, 6, 21, 17)])
+sun.zenith, sun.azimuth    # ([19.1], [175.9])
+```
 """
 function sun_position(latitude, longitude, times::AbstractVector{DateTime}; offset::Period = Minute(0))
     pos = solar_position(Observer(Float64(latitude), Float64(longitude), 0.0), times .+ offset, SPA())
@@ -16,25 +33,44 @@ end
 """
     solar_capacity_factor(site, weather; sun_offset = Minute(0)) -> Vector{Float64}
 
-Hourly capacity factors (AC output over AC rating) of the PV plant `site` (a row of [`site_table`](@ref)) from
-`weather`, a table with one row per hour and these columns:
+Hourly capacity factors of one PV plant: AC output over AC rating. [`capacity_factors`](@ref) computes a whole site
+table.
 
-- `time` (`DateTime`, UTC);
-- `ghi`: global horizontal irradiance (W/m^2);
-- `temperature`: air temperature (K);
-- `wind_speed` (m/s), for the module's cooling;
-- `dni` and `dhi` (W/m^2), if the dataset has them; otherwise they come from `ghi` by [`erbs`](@ref).
+# Arguments
+- `site`: a row of a [`site_table`](@ref), of a utility or distributed PV plant.
+- `weather`: a table with one row per hour and the columns below.
+- `sun_offset`: when to compute the sun's position, relative to the time stamp. Use `Minute(0)` for irradiance at the
+  time stamp and `Minute(-30)` for the mean of the hour that ends at the time stamp.
 
-`sun_offset` shifts the time at which the sun's position is computed: `Minute(0)` for irradiance at the time stamp (an
-instantaneous value), `Minute(-30)` for a mean over the hour ending at the time stamp.
+| Column of `weather` | Meaning |
+|:---|:---|
+| `time` | `DateTime`, UTC |
+| `ghi`, W/m^2 | global horizontal irradiance |
+| `temperature`, K | air temperature |
+| `wind_speed`, m/s | wind near the ground, which cools the modules |
+| `dni` and `dhi`, W/m^2 | optional: direct normal and diffuse horizontal irradiance; give both or neither |
 
-Each hour: GHI times the site's `ghi_scale` (the calibration, which [`fit_pv`](@ref) fits); the sun's position
-([`sun_position`](@ref)); DNI and DHI; the orientation of the modules (fixed at the site's `tilt` and `azimuth`, or a
-single-axis tracker, [`singleaxis`](@ref)); plane-of-array irradiance from the beam, the sky (by the site's
-`transposition`: [`perez`](@ref), [`haydavies`](@ref) or [`isotropic`](@ref)) and the ground ([`ground_diffuse`](@ref));
-reflection losses on the beam ([`iam_physical`](@ref)); cell temperature ([`faiman`](@ref)); DC output of an array
-`dc_ac_ratio` times the AC rating ([`pvwatts_dc`](@ref)) less the site's `losses`; and the inverter
-([`pvwatts_inverter`](@ref)), which clips at the AC rating. Hours with the sun below the horizon give 0.
+Without `dni` and `dhi`, [`erbs`](@ref) computes them from `ghi`. In each hour the irradiance is multiplied by the
+site's `ghi_scale` and converted to irradiance on the modules, which are fixed or on a tracker ([`singleaxis`](@ref)).
+That irradiance has a beam part, a sky part ([`perez`](@ref), or the site's `transposition`) and a part from the ground
+([`ground_diffuse`](@ref)). Then come the reflection at the glass ([`iam_physical`](@ref)), the cell temperature
+([`faiman`](@ref)), the DC output ([`pvwatts_dc`](@ref)) less the site's `losses`, and the inverter
+([`pvwatts_inverter`](@ref)).
+
+# Returns
+A vector with the output of each hour as a fraction of the AC rating. An hour with no sun or no irradiance gives 0,
+unless `ghi` is `NaN`. In other hours, a `NaN` input gives `NaN`. A column with `missing` values causes an error, so
+replace them with `NaN` first.
+
+# Example
+```julia
+using RenewableCF, DataFrames, Dates
+
+sites = site_table(DataFrame(name = ["field"], kind = ["utility_pv"], latitude = [42.5], longitude = [-76.0]))
+weather = DataFrame(time = DateTime(2019, 6, 21, 13):Hour(2):DateTime(2019, 6, 21, 17), ghi = [450.0, 750.0, 880.0],
+                    temperature = [290.0, 294.0, 297.0], wind_speed = [2.0, 3.0, 3.0])
+solar_capacity_factor(sites[1, :], weather)    # [0.578, 0.751, 0.747]
+```
 """
 function solar_capacity_factor(site, w; sun_offset::Period = Minute(0))
     h = _pv_hours(site, w; sun_offset = sun_offset)
@@ -46,8 +82,27 @@ end
     pv_output(site, ghi, temp_air, wind_speed, dayofyear, zenith, apparent_zenith, azimuth; dni = nothing,
               dhi = nothing) -> Vector{Float64}
 
-The steps of [`solar_capacity_factor`](@ref) after the sun's position, for given positions (degrees) and air
-temperature in °C. Exposed so that the tests can feed it pvlib's solar positions.
+The steps of [`solar_capacity_factor`](@ref) after the sun's position, for positions that you give. It ignores the
+site's `ghi_scale`.
+
+# Arguments
+- `site`: a row of a [`site_table`](@ref), of a PV plant.
+- `ghi`, `dni`, `dhi`: vectors of irradiance, W/m^2; give both of `dni` and `dhi` or neither.
+- `temp_air`: air temperature, °C (not K).
+- `wind_speed`: m/s.
+- `dayofyear`: day of the year of each hour.
+- `zenith`, `apparent_zenith`, `azimuth`: the sun's position in degrees, as [`sun_position`](@ref) gives it.
+
+# Returns
+A vector of capacity factors.
+
+# Example
+```julia
+using RenewableCF, DataFrames
+
+sites = site_table(DataFrame(name = ["field"], kind = ["utility_pv"], latitude = [42.5], longitude = [-76.0]))
+pv_output(sites[1, :], [880.0], [24.0], [3.0], [172], [19.1], [19.1], [175.9])    # [0.747]
+```
 """
 function pv_output(site, ghi, temp_air, wind_speed, doy, zenith, apparent_zenith, azimuth; dni = nothing,
                    dhi = nothing)

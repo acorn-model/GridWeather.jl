@@ -1,10 +1,16 @@
 # Orientation of the modules: fixed, or on a single-axis tracker with backtracking.
 
 """
-    projected_solar_zenith_angle(solar_zenith, solar_azimuth, axis_tilt, axis_azimuth)
+    projected_solar_zenith_angle(solar_zenith, solar_azimuth, axis_tilt, axis_azimuth) -> Float64
 
-The sun's zenith angle (degrees) projected on the plane perpendicular to a tracker's axis: the rotation that points a
-tracker at the sun (pvlib's `shading.projected_solar_zenith_angle`; Anderson and Mikofski 2020, NREL/TP-5K00-76626).
+The rotation (degrees) that points a single-axis tracker at the sun: the sun's zenith angle projected on the plane
+perpendicular to the tracker's axis. All angles are in degrees; azimuths are east of north (pvlib's
+`shading.projected_solar_zenith_angle`; Anderson and Mikofski 2020, NREL/TP-5K00-76626).
+
+# Example
+```julia
+projected_solar_zenith_angle(50, 100, 0, 180)    # -49.6, towards the east
+```
 """
 function projected_solar_zenith_angle(zenith, azimuth, axis_tilt, axis_azimuth)
     sx = sind(zenith) * sind(azimuth)
@@ -19,8 +25,13 @@ end
 """
     tracker_surface(theta, axis_tilt, axis_azimuth) -> (tilt, azimuth)
 
-Tilt and azimuth (degrees) of a single-axis tracker's surface rotated `theta` degrees about its axis (pvlib's
-`tracking.calc_surface_orientation`).
+Tilt and azimuth of a single-axis tracker's modules when they are rotated by `theta` about its axis. All angles are in
+degrees; azimuths are east of north (pvlib's `tracking.calc_surface_orientation`).
+
+# Example
+```julia
+tracker_surface(-30, 0, 180)    # (tilt = 30.0, azimuth = 90.0), facing east
+```
 """
 function tracker_surface(θ, axis_tilt, axis_azimuth)
     tilt = rad2deg(acos(cosd(θ) * cosd(axis_tilt)))
@@ -36,9 +47,26 @@ end
     singleaxis(apparent_zenith, solar_azimuth; axis_tilt = 0, axis_azimuth = 180, max_angle = 45, backtrack = true,
                gcr = 0.3) -> (theta, tilt, azimuth, aoi)
 
-Rotation, surface tilt and azimuth, and angle of incidence (degrees) of a single-axis tracker that follows the sun,
-backtracking to avoid row-to-row shading on flat ground with ground coverage ratio `gcr` (pvlib's
-`tracking.singleaxis` with `cross_axis_tilt = 0`). All `NaN` when the sun is below the horizon.
+Orientation of a single-axis tracker that follows the sun, on flat ground (pvlib's `tracking.singleaxis` with
+`cross_axis_tilt = 0`).
+
+# Arguments
+- `apparent_zenith`, `solar_azimuth`: the sun's position, degrees ([`sun_position`](@ref)).
+- `axis_tilt`, `axis_azimuth`: direction of the tracker's axis, degrees.
+- `max_angle`: largest rotation to either side, degrees.
+- `backtrack`: whether the tracker turns back at low sun so that its rows don't shade each other.
+- `gcr`: ground coverage ratio, the modules' width over the distance between rows. Used only with `backtrack`.
+
+# Returns
+A named tuple in degrees: the rotation `theta`, the modules' `tilt` and `azimuth`, and the angle of incidence `aoi`. All
+are `NaN` when the sun is below the horizon.
+
+# Example
+```julia
+singleaxis(50, 100).theta                      # -45.0, the limit
+singleaxis(80, 100).theta                      # -25.8, turned back
+singleaxis(80, 100; backtrack = false).theta   # -45.0
+```
 """
 function singleaxis(zenith, azimuth; axis_tilt = 0.0, axis_azimuth = 180.0, max_angle = 45.0, backtrack = true,
                     gcr = 0.3)

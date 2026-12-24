@@ -1,11 +1,11 @@
 """
     RenewableCF
 
-Hourly capacity factors of wind and solar plants from gridded weather data.
+Hourly capacity factors of wind and solar PV plants from gridded weather data.
 
-The package knows no dataset. It takes a table of sites and, for each site, an hourly weather table with standard
-columns (see [`capacity_factors`](@ref)); a dataset's own reader picks the grid cells (see [`nearest_cells`](@ref)) and
-renames its variables to those columns.
+The package reads no dataset itself. It takes a table of sites ([`site_table`](@ref)) and, for each site, a table of
+hourly weather with set column names and units (docs/weather.md). [`nearest_cells`](@ref) finds each site's grid cell in
+a dataset, and [`capacity_factors`](@ref) computes the output.
 """
 module RenewableCF
 
