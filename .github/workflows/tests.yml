@@ -1,0 +1,43 @@
+# Run the tests on every pull request and on main, with the oldest Julia version the package supports and a recent one.
+# The second run also measures which lines of src/ the tests run, and sends the result to Codecov, which identifies the
+# repository through GitHub (use_oidc).
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write   # for Codecov
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Julia ${{ matrix.version }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ["1.10", "1.12"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: julia-actions/setup-julia@v3
+        with:
+          version: ${{ matrix.version }}
+      - uses: julia-actions/cache@v3
+      - run: julia --project=. -e 'using Pkg; Pkg.instantiate(); Pkg.test(; coverage=true)'
+      - uses: julia-actions/julia-processcoverage@v1
+        if: matrix.version == '1.12'
+        with:
+          directories: src
+      - uses: codecov/codecov-action@v7
+        if: matrix.version == '1.12'
+        with:
+          files: lcov.info
+          use_oidc: true

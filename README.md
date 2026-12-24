@@ -1,5 +1,10 @@
 # RenewableCF.jl
 
+[![Documentation, latest version](https://img.shields.io/badge/docs-stable-blue.svg)](https://acorn-model.github.io/RenewableCF.jl/stable/)
+[![Documentation, main branch](https://img.shields.io/badge/docs-dev-blue.svg)](https://acorn-model.github.io/RenewableCF.jl/dev/)
+[![Tests](https://github.com/acorn-model/RenewableCF.jl/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/acorn-model/RenewableCF.jl/actions/workflows/tests.yml)
+[![Coverage](https://codecov.io/gh/acorn-model/RenewableCF.jl/branch/main/graph/badge.svg)](https://codecov.io/gh/acorn-model/RenewableCF.jl)
+
 RenewableCF.jl computes the hourly output of wind and solar photovoltaic (PV) plants from gridded weather data. It is
 for energy modelers who need wind and solar series for a list of sites from a climate model, a reanalysis or another
 gridded dataset. The output is each plant's capacity factor: its output as a fraction of its rated capacity.
@@ -89,6 +94,8 @@ operation hour by hour. It takes wind and solar capacity factors as inputs. The 
 ordinary table, and only `write_sienna_series` uses ACORN's file format.
 
 ## Documentation
+
+The [documentation site](https://acorn-model.github.io/RenewableCF.jl/) holds these pages and the API reference.
 
 - [Tutorial](notebooks/tutorial.ipynb): a year of synthetic weather, from a NetCDF file to capacity factors, calibration
   and ACORN's files.
