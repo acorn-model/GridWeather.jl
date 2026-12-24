@@ -46,3 +46,9 @@ The reference results are in `test/reference/`. To write them again, run these c
 uv run python -I write_wind_reference.py ../../data/turbines/2020ATB_NREL_Reference_5.5MW_175.csv ../reference
 uv run python -I write_solar_reference.py ../reference
 ```
+
+## Automatic checks
+
+GitHub Actions runs the tests with Julia 1.10 and 1.12 (`.github/workflows/tests.yml`) and builds the documentation site
+(`.github/workflows/docs.yml`) on every pull request and on `main`. The site is published from `main` and from each
+version tag.
