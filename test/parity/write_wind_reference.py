@@ -1,11 +1,11 @@
-"""Write windpowerlib's results for the cases in RenewableCF.jl's wind parity tests.
+"""Write windpowerlib's results for the cases in GridWeather.jl's wind parity tests.
 
 Usage, from this folder (the environment pins windpowerlib and pvlib):
 
     uv run python -I write_wind_reference.py <turbine curve CSV> <output folder>
 
 The turbine curve is data/turbines/2020ATB_NREL_Reference_5.5MW_175.csv, whose last point is a zero at the cut-out
-speed, so windpowerlib's extension of the curve with zeros matches RenewableCF's zero beyond the last point.
+speed, so windpowerlib's extension of the curve with zeros matches GridWeather's zero beyond the last point.
 
 Writes, in the output folder:
 - wind_profiles.csv: hellman and logarithmic_profile on synthetic wind speeds;

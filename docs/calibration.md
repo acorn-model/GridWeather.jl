@@ -44,7 +44,7 @@ then corrects the wind speed u at hub height to `speed_scale` × u + `speed_offs
 This example uses made-up weather and generation:
 
 ```julia
-using RenewableCF, DataFrames, Dates
+using GridWeather, DataFrames, Dates
 
 # the existing plants; the second came online in July 2019
 fleet = site_table(DataFrame(name = ["plant_1", "plant_2"], kind = "onshore_wind", latitude = [42.6, 42.9],

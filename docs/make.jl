@@ -19,7 +19,7 @@
 using Documenter
 import JSON
 import Literate
-import RenewableCF
+import GridWeather
 
 const ROOT = normpath(joinpath(@__DIR__, ".."))
 const SRC = joinpath(@__DIR__, "src")
@@ -78,7 +78,7 @@ function site_link(link, page, source)
     pages = [COPIED; TUTORIAL_FILES]
     at = findfirst(p -> replace(last(p), '\\' => '/') == file, pages)
     at === nothing &&
-        return "https://github.com/acorn-model/RenewableCF.jl/blob/main/$(file)$(something(anchor, ""))"
+        return "https://github.com/acorn-model/GridWeather.jl/blob/main/$(file)$(something(anchor, ""))"
     target = relpath(first(pages[at]), isempty(dirname(page)) ? "." : dirname(page))
     return replace(target, '\\' => '/') * something(anchor, "")
 end
@@ -210,7 +210,7 @@ const API_GROUPS = [
 
 const API = """
 ```@meta
-CurrentModule = RenewableCF
+CurrentModule = GridWeather
 ```
 
 # API reference
@@ -232,7 +232,7 @@ $(join(["## $(task)\n\n```@docs\n$(join(first.(rows), "\n"))\n```" for (task, ro
 ## The module
 
 ```@docs
-RenewableCF
+GridWeather
 ```
 """
 
@@ -244,8 +244,8 @@ write(joinpath(SRC, "api.md"), API)
 
 # makedocs stops if a docstring is missing from the API page, or a link leads nowhere
 makedocs(;
-    sitename="RenewableCF.jl",
-    modules=[RenewableCF],
+    sitename="GridWeather.jl",
+    modules=[GridWeather],
     # the API page is about 120 KiB, and Documenter warns from 100 KiB
     format=Documenter.HTML(; prettyurls=get(ENV, "CI", nothing) == "true", edit_link="main",
                            size_threshold_warn=150 * 1024),
@@ -263,4 +263,4 @@ makedocs(;
 )
 
 # makedocs takes the repository for its links from git; deploydocs needs it named
-deploydocs(; repo="github.com/acorn-model/RenewableCF.jl.git", devbranch="main")
+deploydocs(; repo="github.com/acorn-model/GridWeather.jl.git", devbranch="main")

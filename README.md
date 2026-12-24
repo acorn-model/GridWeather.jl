@@ -1,11 +1,11 @@
-# RenewableCF.jl
+# GridWeather.jl
 
-[![Documentation, latest version](https://img.shields.io/badge/docs-stable-blue.svg)](https://acorn-model.github.io/RenewableCF.jl/stable/)
-[![Documentation, main branch](https://img.shields.io/badge/docs-dev-blue.svg)](https://acorn-model.github.io/RenewableCF.jl/dev/)
-[![Tests](https://github.com/acorn-model/RenewableCF.jl/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/acorn-model/RenewableCF.jl/actions/workflows/tests.yml)
-[![Coverage](https://codecov.io/gh/acorn-model/RenewableCF.jl/branch/main/graph/badge.svg)](https://codecov.io/gh/acorn-model/RenewableCF.jl)
+[![Documentation, latest version](https://img.shields.io/badge/docs-stable-blue.svg)](https://acorn-model.github.io/GridWeather.jl/stable/)
+[![Documentation, main branch](https://img.shields.io/badge/docs-dev-blue.svg)](https://acorn-model.github.io/GridWeather.jl/dev/)
+[![Tests](https://github.com/acorn-model/GridWeather.jl/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/acorn-model/GridWeather.jl/actions/workflows/tests.yml)
+[![Coverage](https://codecov.io/gh/acorn-model/GridWeather.jl/branch/main/graph/badge.svg)](https://codecov.io/gh/acorn-model/GridWeather.jl)
 
-RenewableCF.jl computes the hourly output of wind and solar photovoltaic (PV) plants from gridded weather data. It is
+GridWeather.jl computes the hourly output of wind and solar photovoltaic (PV) plants from gridded weather data. It is
 for energy modelers who need wind and solar series for a list of sites from a climate model, a reanalysis or another
 gridded dataset. The output is each plant's capacity factor: its output as a fraction of its rated capacity.
 
@@ -55,7 +55,7 @@ dataset and one region.
 The package needs Julia 1.10 or later. It is not in Julia's General registry, so add it from GitHub:
 
 ```
-julia --project=<your project> -e 'using Pkg; Pkg.add(url="https://github.com/acorn-model/RenewableCF.jl")'
+julia --project=<your project> -e 'using Pkg; Pkg.add(url="https://github.com/acorn-model/GridWeather.jl")'
 ```
 
 Add `rev="v0.2.0"` to get a given version.
@@ -65,7 +65,7 @@ Add `rev="v0.2.0"` to get a given version.
 One day of made-up weather for a wind plant and a PV plant:
 
 ```julia
-using RenewableCF, DataFrames, Dates
+using GridWeather, DataFrames, Dates
 
 sites = site_table(DataFrame(name = ["ridge", "field"], kind = ["onshore_wind", "utility_pv"],
                              latitude = [42.5, 42.6], longitude = [-76.0, -76.2]))
@@ -95,7 +95,7 @@ ordinary table, and only `write_sienna_series` uses ACORN's file format.
 
 ## Documentation
 
-The [documentation site](https://acorn-model.github.io/RenewableCF.jl/) holds these pages and the API reference.
+The [documentation site](https://acorn-model.github.io/GridWeather.jl/) holds these pages and the API reference.
 
 - [Tutorial](notebooks/tutorial.ipynb): a year of synthetic weather, from a NetCDF file to capacity factors, calibration
   and ACORN's files.
@@ -107,7 +107,7 @@ The [documentation site](https://acorn-model.github.io/RenewableCF.jl/) holds th
 - Design notes, in `docs/design/`: the reasons for choices in the [models](docs/design/models.md) and the
   [calibration](docs/design/calibration.md), and the [code and its checks](docs/design/code.md).
 
-To report a bug or propose a change, open an issue or a pull request at https://github.com/acorn-model/RenewableCF.jl.
+To report a bug or propose a change, open an issue or a pull request at https://github.com/acorn-model/GridWeather.jl.
 To run the tests from a clone:
 
 ```
@@ -119,6 +119,6 @@ julia --project=. -e 'using Pkg; Pkg.test()'
 The power curves in `data/turbines/` come from NREL's turbine-models repository ([Duffy
 2020](https://doi.org/10.11578/dc.20210112.1)). The package holds no weather or generation data.
 
-RenewableCF.jl is released under the MIT license (`LICENSE`). The PV functions follow pvlib's code closely, and the
+GridWeather.jl is released under the MIT license (`LICENSE`). The PV functions follow pvlib's code closely, and the
 smoothing of the power curves and two of the wind profiles follow windpowerlib's. Their licenses and that of
 turbine-models are in `licenses/`.

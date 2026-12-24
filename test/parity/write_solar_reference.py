@@ -1,14 +1,14 @@
-"""Write pvlib's results for the cases in RenewableCF.jl's solar parity tests.
+"""Write pvlib's results for the cases in GridWeather.jl's solar parity tests.
 
 Usage, from this folder (the environment pins pvlib and windpowerlib):
 
     uv run python -I write_solar_reference.py <output folder>
 
 Writes solar_chain.csv: synthetic hourly weather at four PV systems, pvlib's solar position, and the AC output (per
-unit of AC rating) of the chain RenewableCF.pv_output computes, built here from pvlib's functions one step at a time:
+unit of AC rating) of the chain GridWeather.pv_output computes, built here from pvlib's functions one step at a time:
 spa_python, get_extra_radiation, erbs, tracking.singleaxis or a fixed surface, get_relative_airmass,
 get_total_irradiance, iam.physical, temperature.faiman, pvsystem.pvwatts_dc and inverter.pvwatts. Hours with the sun
-below the horizon or no GHI are 0, as in RenewableCF.
+below the horizon or no GHI are 0, as in GridWeather.
 """
 
 import sys

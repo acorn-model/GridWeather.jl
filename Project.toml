@@ -1,5 +1,5 @@
-name = "RenewableCF"
-uuid = "835a4650-c2b3-47d5-82c3-4bccdd276ff2"
+name = "GridWeather"
+uuid = "400a9ac4-0ea4-445a-82c7-18b3817a62db"
 authors = ["Vivek Srikrishnan"]
 version = "0.2.0"
 

@@ -89,7 +89,7 @@
         # values tied at a quantile take the middle of the levels the tie spans
         tied = [fill(0.6, 400); collect(range(0.1, 0.59; length = 300)); collect(range(0.61, 1.0; length = 300))]
         q = quantile(tied, m.probs)
-        τ = RenewableCF._tau(q, m.probs, 0.6)
+        τ = GridWeather._tau(q, m.probs, 0.6)
         @test τ ≈ (m.probs[findfirst(==(0.6), q)] + m.probs[findlast(==(0.6), q)]) / 2
         @test 0.4 < τ < 0.6
     end

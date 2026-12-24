@@ -53,7 +53,7 @@ column with `missing` values causes an error, so replace them with `NaN` first.
 
 # Example
 ```julia
-using RenewableCF, DataFrames
+using GridWeather, DataFrames
 
 sites = site_table(DataFrame(name = ["ridge"], kind = ["onshore_wind"], latitude = [42.5], longitude = [-76.0]))
 weather = DataFrame(wind_speed = [4.0, 6.0, 8.0], temperature = [280.0, 281.0, 282.0],

@@ -71,7 +71,7 @@ and `kc`, the index. `kc` is `NaN` in hours without one. Stack the tables of sev
 
 # Example
 ```julia
-using RenewableCF, Dates
+using GridWeather, Dates
 
 k = kc_table([700.0, 350.0], [DateTime(2019, 6, 21, 17), DateTime(2019, 6, 21, 18)], 42.5, -76.0)
 k.kc    # [0.72, 0.36]
@@ -169,7 +169,7 @@ data as `NaN` instead of 0.
 
 # Example
 ```julia
-using RenewableCF, Dates
+using GridWeather, Dates
 
 t = collect(DateTime(2019, 1, 1):Hour(1):DateTime(2019, 12, 31, 23))
 clear = clearsky_haurwitz.(cosd.(sun_position(42.5, -76.0, t; offset = Minute(-30)).zenith))
