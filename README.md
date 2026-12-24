@@ -90,6 +90,8 @@ ordinary table, and only `write_sienna_series` uses ACORN's file format.
 
 ## Documentation
 
+- [Tutorial](notebooks/tutorial.ipynb): a year of synthetic weather, from a NetCDF file to capacity factors, calibration
+  and ACORN's files.
 - [Weather from a gridded dataset](docs/weather.md): from NetCDF files to the weather tables, step by step.
 - [Site table](docs/sites.md): the columns, their defaults and the turbines.
 - [Capacity factors](docs/capacity_factors.md): the options, the wind profiles, your own power curve and ACORN's files.

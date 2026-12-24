@@ -13,7 +13,8 @@ The steps are:
 5. [Deal with what is missing](#5-deal-with-missing-variables-and-values).
 6. [Check the tables](#6-check-the-tables).
 
-The code on this page reads a NetCDF file with NCDatasets.jl, which is not one of the package's dependencies.
+The code on this page reads a NetCDF file with NCDatasets.jl, which is not one of the package's dependencies. The
+[tutorial](../notebooks/tutorial.ipynb) runs the same steps on a synthetic dataset, with plots.
 
 ## The weather table
 
