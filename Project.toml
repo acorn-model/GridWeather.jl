@@ -1,7 +1,7 @@
 name = "GridWeather"
 uuid = "400a9ac4-0ea4-445a-82c7-18b3817a62db"
 authors = ["Vivek Srikrishnan"]
-version = "0.2.0"
+version = "0.3.0"
 
 [deps]
 CSV = "336ed68f-0bac-5ca0-87d4-7b16caf5d00b"
