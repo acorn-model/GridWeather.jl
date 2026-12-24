@@ -1,0 +1,26 @@
+cff-version: 1.2.0
+title: "GridWeather.jl: hourly wind and solar capacity factors from gridded weather data"
+message: If you use GridWeather.jl, please cite the release that you used.
+type: software
+license: MIT
+authors:
+  - family-names: Srikrishnan
+    given-names: Vivek
+    affiliation: Cornell University
+    orcid: "https://orcid.org/0000-0003-0049-3805"
+identifiers:
+  - type: doi
+    value: 10.5281/zenodo.25616502
+    description: All versions
+repository-code: "https://github.com/acorn-model/GridWeather.jl"
+abstract: >-
+  Julia package that computes the hourly output of wind and solar plants, as a share of their capacity, for any list
+  of sites. The weather can come from any gridded dataset with hourly wind speed or solar irradiance, such as a
+  reanalysis or a climate model. Versions up to 0.2.0 were named RenewableCF.jl.
+keywords:
+  - wind power
+  - solar power
+  - capacity factor
+  - climate data
+  - power systems
+  - Julia
