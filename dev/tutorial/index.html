@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><meta name="referrer" content="no-referrer"/><title>Tutorial · RenewableCF.jl</title><meta name="title" content="Tutorial · RenewableCF.jl"/><meta property="og:title" content="Tutorial · RenewableCF.jl"/><meta property="twitter:title" content="Tutorial · RenewableCF.jl"/><meta name="description" content="Documentation for RenewableCF.jl."/><meta property="og:description" content="Documentation for RenewableCF.jl."/><meta property="twitter:description" content="Documentation for RenewableCF.jl."/><script data-outdated-warner src="../assets/warner.js"></script><link href="https://cdnjs.cloudflare.com/ajax/libs/lato-font/3.0.0/css/lato-font.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/juliamono/0.63.2/juliamono.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/fontawesome.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/solid.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/brands.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.8/katex.min.css" rel="stylesheet" type="text/css"/><script>documenterBaseURL=".."</script><script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js" data-main="../assets/documenter.js"></script><script src="../search_index.js"></script><script src="../siteinfo.js"></script><script src="../../versions.js"></script><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/catppuccin-mocha.css" data-theme-name="catppuccin-mocha"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/catppuccin-macchiato.css" data-theme-name="catppuccin-macchiato"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/catppuccin-frappe.css" data-theme-name="catppuccin-frappe"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/catppuccin-latte.css" data-theme-name="catppuccin-latte"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/documenter-dark.css" data-theme-name="documenter-dark" data-theme-primary-dark/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/documenter-light.css" data-theme-name="documenter-light" data-theme-primary/><script src="../assets/themeswap.js"></script></head><body><div id="documenter"><nav class="docs-sidebar"><div class="docs-package-name"><span class="docs-autofit"><a href="../">RenewableCF.jl</a></span></div><button class="docs-search-query input is-rounded is-small is-clickable my-2 mx-auto py-1 px-2" id="documenter-search-query">Search docs (Ctrl + /)</button><ul class="docs-menu"><li><a class="tocitem" href="../">Home</a></li><li class="is-active"><a class="tocitem" href>Tutorial</a><ul class="internal"><li><a class="tocitem" href="#Setup"><span>Setup</span></a></li><li><a class="tocitem" href="#Make-a-synthetic-dataset"><span>Make a synthetic dataset</span></a></li><li><a class="tocitem" href="#Look-at-the-dataset"><span>Look at the dataset</span></a></li><li><a class="tocitem" href="#Pick-the-grid-cells"><span>Pick the grid cells</span></a></li><li><a class="tocitem" href="#Make-the-weather-tables"><span>Make the weather tables</span></a></li><li><a class="tocitem" href="#Compute-the-capacity-factors"><span>Compute the capacity factors</span></a></li><li><a class="tocitem" href="#Daily-and-seasonal-shape"><span>Daily and seasonal shape</span></a></li><li><a class="tocitem" href="#Compare-the-options"><span>Compare the options</span></a></li><li><a class="tocitem" href="#Calibrate-to-observed-generation"><span>Calibrate to observed generation</span></a></li><li><a class="tocitem" href="#Write-the-files-for-ACORN"><span>Write the files for ACORN</span></a></li><li><a class="tocitem" href="#Next-steps"><span>Next steps</span></a></li></ul></li><li><span class="tocitem">User guide</span><ul><li><a class="tocitem" href="../weather/">Weather from a gridded dataset</a></li><li><a class="tocitem" href="../sites/">Site table</a></li><li><a class="tocitem" href="../capacity_factors/">Capacity factors</a></li><li><a class="tocitem" href="../calibration/">Calibration</a></li><li><a class="tocitem" href="../methods/">Wind and PV models</a></li></ul></li><li><a class="tocitem" href="../api/">API reference</a></li><li><span class="tocitem">Design notes</span><ul><li><a class="tocitem" href="../design/models/">Models</a></li><li><a class="tocitem" href="../design/calibration/">Calibration</a></li><li><a class="tocitem" href="../design/code/">Code and checks</a></li></ul></li></ul><div class="docs-version-selector field has-addons"><div class="control"><span class="docs-label button is-static is-size-7">Version</span></div><div class="docs-selector control is-expanded"><div class="select is-fullwidth is-size-7"><select id="documenter-version-selector"></select></div></div></div></nav><div class="docs-main"><header class="docs-navbar"><a class="docs-sidebar-button docs-navbar-link fa-solid fa-bars is-hidden-desktop" id="documenter-sidebar-button" href="#"></a><nav class="breadcrumb"><ul class="is-hidden-mobile"><li class="is-active"><a href>Tutorial</a></li></ul><ul class="is-hidden-tablet"><li class="is-active"><a href>Tutorial</a></li></ul></nav><div class="docs-right"><a class="docs-navbar-link" href="https://github.com/acorn-model/RenewableCF.jl" title="View the repository on GitHub"><span class="docs-icon fa-brands"></span><span class="docs-label is-hidden-touch">GitHub</span></a><a class="docs-navbar-link" href="https://github.com/acorn-model/RenewableCF.jl/blob/main/docs/tutorial.jl" title="Edit source on GitHub"><span class="docs-icon fa-solid"></span></a><a class="docs-settings-button docs-navbar-link fa-solid fa-gear" id="documenter-settings-button" href="#" title="Settings"></a><a class="docs-article-toggle-button fa-solid fa-chevron-up" id="documenter-article-toggle-button" href="javascript:;" title="Collapse all docstrings"></a></div></header><article class="content" id="documenter-page"><h1 id="Tutorial:-from-a-gridded-dataset-to-capacity-factors"><a class="docs-heading-anchor" href="#Tutorial:-from-a-gridded-dataset-to-capacity-factors">Tutorial: from a gridded dataset to capacity factors</a><a id="Tutorial:-from-a-gridded-dataset-to-capacity-factors-1"></a><a class="docs-heading-anchor-permalink" href="#Tutorial:-from-a-gridded-dataset-to-capacity-factors" title="Permalink"></a></h1><p>RenewableCF.jl computes the hourly output of wind and solar plants from gridded weather data. This tutorial starts with a NetCDF file, such as the output of a climate model, and ends with a file that ACORN can read.</p><p>You will:</p><ul><li>pick the grid cells for four plants and make their weather tables;</li><li>compute a year of capacity factors, and look at their daily and seasonal shape;</li><li>compare hub heights, turbines, wind profiles, tracking and tilt;</li><li>calibrate wind and PV to the generation of existing plants;</li><li>write the files for ACORN.</li></ul><p><strong>The weather is synthetic.</strong> The first section makes it from random numbers, so that you don&#39;t have to download a dataset. The results describe no actual place and no climate model. To use your own dataset, skip that section and change the file and variable names in the ones after it. <a href="../weather/">Weather from a gridded dataset</a> covers other units, time stamps and missing variables.</p><p>You can <a href="../tutorial.ipynb">download this page as a notebook</a> and run it yourself.</p><h2 id="Setup"><a class="docs-heading-anchor" href="#Setup">Setup</a><a id="Setup-1"></a><a class="docs-heading-anchor-permalink" href="#Setup" title="Permalink"></a></h2><p>Install RenewableCF.jl as the README describes. The tutorial also uses these packages, which RenewableCF.jl doesn&#39;t need:</p><pre><code class="nohighlight hljs">julia --project=&lt;your project&gt;
+julia&gt; using Pkg; Pkg.add([&quot;CairoMakie&quot;, &quot;CSV&quot;, &quot;DataFrames&quot;, &quot;NCDatasets&quot;, &quot;StableRNGs&quot;])</code></pre><pre><code class="language-julia hljs">using RenewableCF
+using CairoMakie, CSV, DataFrames, Dates, NCDatasets, Printf, StableRNGs, Statistics
+set_theme!(fontsize=13, size=(760, 380), Axis=(xgridvisible=false, ygridvisible=false))
+CairoMakie.activate!(type=&quot;png&quot;, px_per_unit=2)</code></pre><h2 id="Make-a-synthetic-dataset"><a class="docs-heading-anchor" href="#Make-a-synthetic-dataset">Make a synthetic dataset</a><a id="Make-a-synthetic-dataset-1"></a><a class="docs-heading-anchor-permalink" href="#Make-a-synthetic-dataset" title="Permalink"></a></h2><p>This function writes a year of hourly weather on a grid of 0.5 degrees. The variables have the names and units of the CORDEX-CMIP6 archive of regional climate models. The seasons, the days and the random weather systems that move from west to east are made up.</p><p><code>wind_factor</code> and <code>sun_factor</code> multiply the wind speed and the irradiance. They give the dataset a bias, which the section on calibration corrects.</p><pre><code class="language-julia hljs"># A random series with mean 0 and standard deviation 1, whose values stay alike for about `hours` hours
+function random_series(rng, n, hours)
+    keep = exp(-1 / hours)
+    x = randn(rng, n)
+    for i in 2:n
+        x[i] = keep * x[i - 1] + sqrt(1 - keep^2) * x[i]
+    end
+    return x
+end
+
+function write_synthetic_dataset(path; wind_factor=1.0, sun_factor=1.0)
+    rng = StableRNG(2019)
+    lon, lat = 281.0:0.5:287.0, 41.0:0.5:45.0
+    time = DateTime(2019, 1, 1):Hour(1):DateTime(2019, 12, 31, 23)
+    n = length(time)
+    season = -cospi.(2 .* (dayofyear.(time) .- 20) ./ 365)      # -1 in late January, 1 in late July
+    daytime = -cospi.(2 .* (Dates.hour.(time) .- 8) ./ 24)      # 1 at 20:00 UTC, mid-afternoon
+    storms, direction, clouds = random_series(rng, n + 100, 30), random_series(rng, n + 100, 60),
+                                random_series(rng, n + 100, 12)
+    u, v, tas, ps, huss, rsds = (zeros(Float32, length(lon), length(lat), n) for _ in 1:6)
+    for (j, la) in enumerate(lat), (i, lo) in enumerate(lon)
+        moved = (1:n) .+ 100 .- 2i                               # the weather takes 2 hours to cross a cell
+        storm = 0.9 .* storms[moved] .+ 0.44 .* random_series(rng, n, 10)
+        cloud = 0.9 .* clouds[moved] .+ 0.44 .* random_series(rng, n, 5)
+        speed = (4.6 + 0.12i - 0.10j) .* (1 .- 0.18 .* season) .* (1 .+ 0.12 .* daytime) .* exp.(0.45 .* storm .- 0.1)
+        angle = 0.8 .* direction[moved]
+        u[i, j, :] = wind_factor .* speed .* cos.(angle)
+        v[i, j, :] = wind_factor .* speed .* sin.(angle)
+        tas[i, j, :] = 282 .- 0.6j .+ 12 .* season .+ 4 .* daytime .+ 3 .* storm
+        ps[i, j, :] = 98_500 .- 150j .- 500 .* storm
+        huss[i, j, :] = 0.006 .+ 0.004 .* season
+        # the mean irradiance of the hour that ends at each time stamp: a share of the clear-sky irradiance
+        zenith = sun_position(la, lo - 360, collect(time); offset=Minute(-30)).zenith
+        share = 0.2 .+ 0.7 ./ (1 .+ exp.(-1.8 .* cloud .- 0.3 .- 0.4 .* season))
+        rsds[i, j, :] = sun_factor .* share .* clearsky_haurwitz.(cosd.(zenith))
+    end
+    NCDataset(path, &quot;c&quot;; attrib=[&quot;title&quot; =&gt; &quot;Synthetic weather for the RenewableCF.jl tutorial&quot;]) do ds
+        defVar(ds, &quot;lon&quot;, collect(lon), (&quot;lon&quot;,); attrib=[&quot;units&quot; =&gt; &quot;degrees_east&quot;])
+        defVar(ds, &quot;lat&quot;, collect(lat), (&quot;lat&quot;,); attrib=[&quot;units&quot; =&gt; &quot;degrees_north&quot;])
+        defVar(ds, &quot;time&quot;, collect(time), (&quot;time&quot;,); attrib=[&quot;units&quot; =&gt; &quot;hours since 2019-01-01 00:00:00&quot;])
+        for (name, values, unit, method) in ((&quot;uas&quot;, u, &quot;m s-1&quot;, &quot;point&quot;), (&quot;vas&quot;, v, &quot;m s-1&quot;, &quot;point&quot;),
+                                             (&quot;tas&quot;, tas, &quot;K&quot;, &quot;point&quot;), (&quot;ps&quot;, ps, &quot;Pa&quot;, &quot;point&quot;),
+                                             (&quot;huss&quot;, huss, &quot;1&quot;, &quot;point&quot;), (&quot;rsds&quot;, rsds, &quot;W m-2&quot;, &quot;mean&quot;))
+            attrib = [&quot;units&quot; =&gt; unit, &quot;cell_methods&quot; =&gt; &quot;time: $method&quot;]
+            defVar(ds, name, values, (&quot;lon&quot;, &quot;lat&quot;, &quot;time&quot;); attrib)
+        end
+    end
+    return path
+end
+
+work = mktempdir()
+path = write_synthetic_dataset(joinpath(work, &quot;dataset.nc&quot;); wind_factor=1.15, sun_factor=1.08);</code></pre><h2 id="Look-at-the-dataset"><a class="docs-heading-anchor" href="#Look-at-the-dataset">Look at the dataset</a><a id="Look-at-the-dataset-1"></a><a class="docs-heading-anchor-permalink" href="#Look-at-the-dataset" title="Permalink"></a></h2><p>Showing an <code>NCDataset</code> lists its dimensions, variables and units. These are the lines for the irradiance, <code>rsds</code>.</p><pre><code class="language-julia hljs">ds = NCDataset(path)
+ds[&quot;rsds&quot;]</code></pre><pre><code class="nohighlight hljs">rsds (13 × 9 × 8760)
+  Datatype:    Float32 (Float32)
+  Dimensions:  lon × lat × time
+  Attributes:
+   units                = W m-2
+   cell_methods         = time: mean
+</code></pre><p>To make the weather tables, you need these facts about the file:</p><ul><li>The dimensions are longitude, latitude and time, in Julia&#39;s order.</li><li>The longitudes run from 281 to 287. They count degrees east from 0 to 360, so 281 is 79° W.</li><li>The wind is in two components, <code>uas</code> and <code>vas</code>, at 10 m above the ground.</li><li>The units are already the package&#39;s: m/s, K, Pa, kg/kg and W/m².</li><li><code>cell_methods</code> says that <code>rsds</code> is a mean over time (<code>time: mean</code>). The other variables are values at the time stamp (<code>time: point</code>).</li></ul><p>In your dataset, also check whether a mean covers the hour before or after its time stamp. Here it is the hour before.</p><h2 id="Pick-the-grid-cells"><a class="docs-heading-anchor" href="#Pick-the-grid-cells">Pick the grid cells</a><a id="Pick-the-grid-cells-1"></a><a class="docs-heading-anchor-permalink" href="#Pick-the-grid-cells" title="Permalink"></a></h2><p>The tutorial has four plants. <code>site_table</code> checks the table and fills in the defaults, such as the turbine and its hub height.</p><pre><code class="language-julia hljs">sites = site_table(DataFrame(
+    name = [&quot;ridge&quot;, &quot;shelf&quot;, &quot;field&quot;, &quot;roofs&quot;],
+    kind = [&quot;onshore_wind&quot;, &quot;offshore_wind&quot;, &quot;utility_pv&quot;, &quot;distributed_pv&quot;],
+    latitude = [42.62, 41.1, 43.1, 42.7],
+    longitude = [-76.7, -73.2, -77.4, -73.8]))
+sites[:, [:name, :kind, :turbine, :hub_height, :tracking, :tilt, :losses]]</code></pre><pre><code class="nohighlight hljs">4×7 DataFrame
+ Row │ name    kind            turbine                           hub_height  tracking     tilt       losses
+     │ String  String          String?                           Float64?    String?      Float64?   Float64?
+─────┼────────────────────────────────────────────────────────────────────────────────────────────────────────
+   1 │ ridge   onshore_wind    2020ATB_NREL_Reference_5.5MW_175       120.0  missing      missing    0.0
+   2 │ shelf   offshore_wind   2020ATB_NREL_Reference_15MW_240        150.0  missing      missing    0.0
+   3 │ field   utility_pv      missing                            missing    single_axis        0.0  0.140757
+   4 │ roofs   distributed_pv  missing                            missing    fixed             20.0  0.140757</code></pre><p><code>nearest_cells</code> finds the nearest cell to each plant. The sites&#39; longitudes run from -180 to 180 and the grid&#39;s from 0 to 360, which the function allows for.</p><pre><code class="language-julia hljs">lat, lon = Array(ds[&quot;lat&quot;]), Array(ds[&quot;lon&quot;])
+cells, km = nearest_cells(lat, lon, sites.latitude, sites.longitude)
+DataFrame(name=sites.name, cell=cells[:, 1], latitude=[lat[c[1]] for c in cells[:, 1]],
+          longitude=[lon[c[2]] - 360 for c in cells[:, 1]], distance_km=round.(km[:, 1]; digits=1))</code></pre><pre><code class="nohighlight hljs">4×5 DataFrame
+ Row │ name    cell                   latitude  longitude  distance_km
+     │ String  Cartesia…              Float64   Float64    Float64
+─────┼─────────────────────────────────────────────────────────────────
+   1 │ ridge   CartesianIndex(4, 6)       42.5      -76.5         21.1
+   2 │ shelf   CartesianIndex(1, 13)      41.0      -73.0         20.1
+   3 │ field   CartesianIndex(5, 4)       43.0      -77.5         13.8
+   4 │ roofs   CartesianIndex(4, 11)      42.5      -74.0         27.6</code></pre><p>For a regular grid, a cell&#39;s first index is its latitude and its second its longitude. The map shows the plants on the dataset&#39;s mean wind speed.</p><pre><code class="language-julia hljs">mean_speed = dropdims(mean(hypot.(Array(ds[&quot;uas&quot;]), Array(ds[&quot;vas&quot;])); dims=3); dims=3)
+fig = Figure(size=(760, 440))
+ax = Axis(fig[1, 1]; xlabel=&quot;Longitude (°E)&quot;, ylabel=&quot;Latitude (°N)&quot;, aspect=DataAspect(),
+          title=&quot;Synthetic dataset: mean wind speed at 10 m&quot;)
+hm = heatmap!(ax, lon .- 360, lat, mean_speed; colormap=:Blues)
+scatter!(ax, sites.longitude, sites.latitude; color=:black, marker=:circle, markersize=11)
+text!(ax, sites.longitude, sites.latitude; text=sites.name, offset=(-8, 4), align=(:right, :bottom), font=:bold)
+Colorbar(fig[1, 2], hm; label=&quot;Wind speed (m/s)&quot;)
+fig</code></pre><p><img src="../tutorial-13.png" alt/></p><h2 id="Make-the-weather-tables"><a class="docs-heading-anchor" href="#Make-the-weather-tables">Make the weather tables</a><a id="Make-the-weather-tables-1"></a><a class="docs-heading-anchor-permalink" href="#Make-the-weather-tables" title="Permalink"></a></h2><p>A weather table has one row per hour, with set column names and units. This function reads one cell and makes its table. The wind speed is computed from its two components.</p><pre><code class="language-julia hljs">function cell_weather(ds, cell)
+    i_lat, i_lon = Tuple(cell)
+    column(name) = Float64.(coalesce.(ds[name][i_lon, i_lat, :], NaN))    # missing values become NaN
+    return DataFrame(time=DateTime.(ds[&quot;time&quot;][:]), wind_speed=hypot.(column(&quot;uas&quot;), column(&quot;vas&quot;)),
+                     temperature=column(&quot;tas&quot;), pressure=column(&quot;ps&quot;), specific_humidity=column(&quot;huss&quot;),
+                     ghi=column(&quot;rsds&quot;))
+end
+
+weather = Dict(s.name =&gt; cell_weather(ds, cells[i, 1]) for (i, s) in enumerate(eachrow(sites)))
+first(weather[&quot;field&quot;], 3)</code></pre><pre><code class="nohighlight hljs">3×6 DataFrame
+ Row │ time                 wind_speed  temperature  pressure  specific_humidity  ghi
+     │ DateTime             Float64     Float64      Float64   Float64            Float64
+─────┼────────────────────────────────────────────────────────────────────────────────────
+   1 │ 2019-01-01T00:00:00     5.4695       269.117   97836.6         0.00221205      0.0
+   2 │ 2019-01-01T01:00:00     4.9834       267.716   97909.3         0.00221205      0.0
+   3 │ 2019-01-01T02:00:00     4.29444      265.893   98040.6         0.00221205      0.0</code></pre><p>Check the ranges before you go on. A temperature near 10 would be in °C, and a pressure near 1,000 in hPa.</p><pre><code class="language-julia hljs">describe(weather[&quot;ridge&quot;], :min, :mean, :max)</code></pre><pre><code class="nohighlight hljs">6×4 DataFrame
+ Row │ variable           min                  mean     max
+     │ Symbol             Any                  Union…   Any
+─────┼──────────────────────────────────────────────────────────────────────
+   1 │ time               2019-01-01T00:00:00           2019-12-31T23:00:00
+   2 │ wind_speed         1.08096              5.87742  27.9888
+   3 │ temperature        257.881              279.847  302.501
+   4 │ pressure           96175.5              97858.8  99467.7
+   5 │ specific_humidity  0.002                0.006    0.00999985
+   6 │ ghi                0.0                  150.076  933.624</code></pre><h3 id="Check-the-time-stamps"><a class="docs-heading-anchor" href="#Check-the-time-stamps">Check the time stamps</a><a id="Check-the-time-stamps-1"></a><a class="docs-heading-anchor-permalink" href="#Check-the-time-stamps" title="Permalink"></a></h3><p>The PV model computes the sun&#39;s position from the time stamps. A wrong time zone, or a mean taken for an instantaneous value, moves the sun relative to the irradiance. To check, compare the irradiance of a clear day with the clear-sky irradiance, <code>clearsky_haurwitz</code>, at different values of <code>sun_offset</code>. <code>kc_table</code> helps to find a clear day: it gives the ratio of the irradiance to the clear-sky irradiance, hour by hour.</p><pre><code class="language-julia hljs">field = sites[sites.name .== &quot;field&quot;, :][1, :]
+index = kc_table(weather[&quot;field&quot;].ghi, weather[&quot;field&quot;].time, field.latitude, field.longitude)
+index.day = Date.(index.time)
+by_day = combine(groupby(index[isfinite.(index.kc), :], :day), :kc =&gt; minimum =&gt; :lowest)
+clear_day = by_day.day[argmax(by_day.lowest)]    # the day whose cloudiest hour is the clearest
+
+hours = DateTime(clear_day, Time(9)):Hour(1):DateTime(clear_day + Day(1), Time(2))
+row = indexin(hours, weather[&quot;field&quot;].time)
+clear_sky(offset) = clearsky_haurwitz.(cosd.(sun_position(field.latitude, field.longitude, collect(hours);
+                                                          offset=Minute(offset)).zenith))
+fig = Figure()
+ax = Axis(fig[1, 1]; xlabel=&quot;Hour (UTC, from 00:00 on $(Dates.format(clear_day, &quot;d U&quot;)))&quot;,
+          ylabel=&quot;Irradiance (W/m²)&quot;, xticks=9:3:27,
+          title=&quot;Synthetic irradiance at field, and the clear sky for three offsets&quot;)
+x = [(h - DateTime(clear_day)) / Hour(1) for h in hours]
+for (offset, color, style) in ((-30, &quot;#0072b2&quot;, :solid), (0, &quot;#d55e00&quot;, :dash), (30, &quot;#009e73&quot;, :dot))
+    lines!(ax, x, clear_sky(offset); color, linestyle=style, linewidth=2, label=&quot;Clear sky, sun_offset = $offset min&quot;)
+end
+scatter!(ax, x, weather[&quot;field&quot;].ghi[row]; color=:black, markersize=8, label=&quot;Dataset&quot;)
+Legend(fig[1, 2], ax; framevisible=false)
+fig</code></pre><p><img src="../tutorial-19.png" alt/></p><p>The points should follow the shape of the clear-sky curve, a little below it. They do for an offset of -30 minutes. For the other two, they lie far below the curve in the morning and above it in the afternoon. So the irradiance is the mean of the hour that ends at the time stamp, and <code>sun_offset</code> is <code>Minute(-30)</code>.</p><h2 id="Compute-the-capacity-factors"><a class="docs-heading-anchor" href="#Compute-the-capacity-factors">Compute the capacity factors</a><a id="Compute-the-capacity-factors-1"></a><a class="docs-heading-anchor-permalink" href="#Compute-the-capacity-factors" title="Permalink"></a></h2><p>The dataset&#39;s wind is at 10 m. <code>PowerLaw()</code> extrapolates it to hub height with an exponent of 1/7.</p><pre><code class="language-julia hljs">options = (profile=PowerLaw(), wind_height=10, sun_offset=Minute(-30))
+cf = capacity_factors(sites, weather; options...)
+first(cf, 3)</code></pre><pre><code class="nohighlight hljs">3×5 DataFrame
+ Row │ time                 ridge     shelf     field    roofs
+     │ DateTime             Float64   Float64   Float64  Float64
+─────┼───────────────────────────────────────────────────────────
+   1 │ 2019-01-01T00:00:00  0.69534   0.955624      0.0      0.0
+   2 │ 2019-01-01T01:00:00  0.685048  0.956698      0.0      0.0
+   3 │ 2019-01-01T02:00:00  0.853471  0.955695      0.0      0.0</code></pre><p>Each column is a plant&#39;s output as a fraction of its rating. These are the means over the year.</p><pre><code class="language-julia hljs">annual_mean = combine(cf, sites.name .=&gt; mean; renamecols=false)
+round.(annual_mean; digits=3)</code></pre><pre><code class="nohighlight hljs">1×4 DataFrame
+ Row │ ridge    shelf    field    roofs
+     │ Float64  Float64  Float64  Float64
+─────┼────────────────────────────────────
+   1 │   0.493    0.581    0.169    0.146</code></pre><p>This plot shows a week in March.</p><pre><code class="language-julia hljs">week = findall(t -&gt; DateTime(2019, 3, 11) &lt;= t &lt; DateTime(2019, 3, 18), cf.time)
+ticks = (0:24:168, [Dates.format(Date(2019, 3, 11) + Day(d), &quot;d u&quot;) for d in 0:7])
+colors = Dict(&quot;ridge&quot; =&gt; &quot;#0072b2&quot;, &quot;shelf&quot; =&gt; &quot;#56b4e9&quot;, &quot;field&quot; =&gt; &quot;#d55e00&quot;, &quot;roofs&quot; =&gt; &quot;#e69f00&quot;)
+styles = Dict(&quot;ridge&quot; =&gt; :solid, &quot;shelf&quot; =&gt; :dash, &quot;field&quot; =&gt; :solid, &quot;roofs&quot; =&gt; :dash)
+labels = Dict(&quot;ridge&quot; =&gt; &quot;ridge (onshore)&quot;, &quot;shelf&quot; =&gt; &quot;shelf (offshore)&quot;, &quot;field&quot; =&gt; &quot;field (utility PV)&quot;,
+              &quot;roofs&quot; =&gt; &quot;roofs (distributed PV)&quot;)
+
+fig = Figure(size=(760, 480))
+for (k, (names, title)) in enumerate(([&quot;ridge&quot;, &quot;shelf&quot;] =&gt; &quot;Wind, synthetic weather&quot;,
+                                      [&quot;field&quot;, &quot;roofs&quot;] =&gt; &quot;PV, synthetic weather&quot;))
+    panel = Axis(fig[k, 1]; ylabel=&quot;Capacity factor&quot;, title, xticks=ticks, limits=(0, 168, 0, 1.02),
+                 xlabel=&quot;Day (ticks at 00:00 UTC)&quot;, xlabelvisible=k == 2, xticklabelsvisible=k == 2)
+    for n in names
+        lines!(panel, 0:167, cf[week, n]; color=colors[n], linestyle=styles[n], linewidth=1.8, label=labels[n])
+    end
+    Legend(fig[k, 2], panel; framevisible=false, halign=:left)
+end
+fig</code></pre><p><img src="../tutorial-25.png" alt/></p><h2 id="Daily-and-seasonal-shape"><a class="docs-heading-anchor" href="#Daily-and-seasonal-shape">Daily and seasonal shape</a><a id="Daily-and-seasonal-shape-1"></a><a class="docs-heading-anchor-permalink" href="#Daily-and-seasonal-shape" title="Permalink"></a></h2><p>The mean by month and the mean by hour of the day show whether the series look right. The hours are in Eastern Standard Time (UTC-5).</p><pre><code class="language-julia hljs">local_hour = hour.(cf.time .- Hour(5))
+by_month = combine(groupby(transform(cf, :time =&gt; ByRow(month) =&gt; :month), :month), sites.name .=&gt; mean;
+                   renamecols=false)
+fig = Figure(size=(760, 620))
+ax = Axis(fig[1, 1:2]; ylabel=&quot;Mean capacity factor&quot;, xticks=(1:12, monthabbr.(1:12)),
+          title=&quot;By month, synthetic weather&quot;, limits=(nothing, nothing, 0, nothing))
+for n in sites.name
+    scatterlines!(ax, by_month.month, by_month[!, n]; color=colors[n], linestyle=styles[n], linewidth=2, markersize=6,
+                  label=labels[n])
+end
+Legend(fig[1, 3], ax; framevisible=false, halign=:left)
+for (k, (m, title)) in enumerate((1 =&gt; &quot;January, synthetic weather&quot;, 7 =&gt; &quot;July, synthetic weather&quot;))
+    panel = Axis(fig[2, k]; xlabel=&quot;Hour of the day (UTC-5)&quot;, ylabel=&quot;Mean capacity factor&quot;, title,
+                 ylabelvisible=k == 1, xticks=0:6:24, limits=(0, 23, 0, 0.85))
+    for n in sites.name
+        shape = [mean(cf[(month.(cf.time) .== m) .&amp; (local_hour .== h), n]) for h in 0:23]
+        lines!(panel, 0:23, shape; color=colors[n], linestyle=styles[n], linewidth=2)
+    end
+end
+fig</code></pre><p><img src="../tutorial-27.png" alt/></p><p>Wind output is highest in winter and PV output in summer, because the synthetic weather was made that way. In your own dataset, compare these shapes with what you know of the region.</p><p>The output of fixed modules, such as those of <code>roofs</code>, should peak around midday. If it peaks hours earlier or later, the time stamps are probably wrong.</p><p><code>field</code> has trackers, so its output rises earlier in the day and stays high for longer in July. In January, <code>roofs</code> has more output at midday. Its modules tilt 20 degrees to the south, while the trackers turn on a flat north-south axis and can&#39;t tilt towards the low sun.</p><h2 id="Compare-the-options"><a class="docs-heading-anchor" href="#Compare-the-options">Compare the options</a><a id="Compare-the-options-1"></a><a class="docs-heading-anchor-permalink" href="#Compare-the-options" title="Permalink"></a></h2><h3 id="Wind:-hub-height,-turbine-and-profile"><a class="docs-heading-anchor" href="#Wind:-hub-height,-turbine-and-profile">Wind: hub height, turbine and profile</a><a id="Wind:-hub-height,-turbine-and-profile-1"></a><a class="docs-heading-anchor-permalink" href="#Wind:-hub-height,-turbine-and-profile" title="Permalink"></a></h3><p>This function computes the mean capacity factor of <code>ridge</code> with some of its settings changed. Site columns such as <code>hub_height</code> go into the site table, and the others are keywords of <code>capacity_factors</code>.</p><pre><code class="language-julia hljs">function ridge_mean(; profile=PowerLaw(), density=true, smoothing=true, columns...)
+    site = site_table(DataFrame(; name=&quot;ridge&quot;, kind=&quot;onshore_wind&quot;, latitude=42.62, longitude=-76.7, columns...))
+    return mean(capacity_factors(site, weather; profile, wind_height=10, density, smoothing).ridge)
+end
+
+variants = [
+    &quot;Defaults: 5.5 MW, 120 m, power law 1/7&quot; =&gt; ridge_mean(),
+    &quot;Hub at 90 m&quot; =&gt; ridge_mean(hub_height=90),
+    &quot;Hub at 150 m&quot; =&gt; ridge_mean(hub_height=150),
+    &quot;4 MW turbine, 120 m&quot; =&gt; ridge_mean(turbine=&quot;2020ATB_NREL_Reference_4MW_150&quot;, hub_height=120),
+    &quot;7 MW turbine, 120 m&quot; =&gt; ridge_mean(turbine=&quot;2020ATB_NREL_Reference_7MW_200&quot;, hub_height=120),
+    &quot;IEC class 2 composite, 120 m&quot; =&gt; ridge_mean(turbine=&quot;IEC_Class2_Normalized_Industry_Composite&quot;, hub_height=120),
+    &quot;Power law, exponent 0.2&quot; =&gt; ridge_mean(profile=PowerLaw(0.2)),
+    &quot;Log law, roughness 0.03 m&quot; =&gt; ridge_mean(profile=LogLaw(), roughness_length=0.03),
+    &quot;Log law, roughness 0.3 m&quot; =&gt; ridge_mean(profile=LogLaw(), roughness_length=0.3),
+    &quot;No density correction&quot; =&gt; ridge_mean(density=false),
+    &quot;No smoothing (one turbine)&quot; =&gt; ridge_mean(smoothing=false),
+]
+fig = Figure(size=(760, 400))
+rows = length(variants):-1:1
+ax = Axis(fig[1, 1]; xlabel=&quot;Mean capacity factor&quot;, yticks=(rows, first.(variants)),
+          title=&quot;Wind plant ridge, synthetic weather&quot;, limits=(0, 0.72, nothing, nothing))
+vlines!(ax, last(variants[1]); color=:gray, linestyle=:dash)
+scatter!(ax, last.(variants), rows; color=&quot;#0072b2&quot;, markersize=12)
+text!(ax, fill(0.65, length(variants)), rows; text=[@sprintf(&quot;%.3f&quot;, v) for (_, v) in variants], align=(:left, :center))
+fig</code></pre><p><img src="../tutorial-29.png" alt/></p><p>The profile matters most here. An exponent of 0.2 instead of 1/7 raises the mean from 0.493 to 0.575. In the log law, a roughness length of 0.3 m instead of 0.03 m raises it from 0.494 to 0.596. The profile has to extrapolate from 10 m to 120 m. If your dataset has a wind near hub height, use it instead.</p><p>The other hub heights and turbines change the mean by less than 0.03. So do the density correction and the smoothing.</p><h3 id="PV:-tracking-and-tilt"><a class="docs-heading-anchor" href="#PV:-tracking-and-tilt">PV: tracking and tilt</a><a id="PV:-tracking-and-tilt-1"></a><a class="docs-heading-anchor-permalink" href="#PV:-tracking-and-tilt" title="Permalink"></a></h3><p>This function computes the output of <code>field</code>, with a tracker or with fixed modules. The fixed modules face south, at three tilts. The plot shows the mean day in June and in December.</p><pre><code class="language-julia hljs">function field_cf(; columns...)
+    site = site_table(DataFrame(; name=&quot;field&quot;, kind=&quot;utility_pv&quot;, latitude=43.1, longitude=-77.4, columns...))
+    return capacity_factors(site, weather; options...).field
+end
+
+systems = [&quot;Tracker&quot; =&gt; field_cf(), &quot;Fixed, flat&quot; =&gt; field_cf(tracking=&quot;fixed&quot;, tilt=0),
+           &quot;Fixed, 20° south&quot; =&gt; field_cf(tracking=&quot;fixed&quot;, tilt=20),
+           &quot;Fixed, 40° south&quot; =&gt; field_cf(tracking=&quot;fixed&quot;, tilt=40)]
+looks = [(&quot;#d55e00&quot;, :solid), (&quot;#999999&quot;, :dot), (&quot;#e69f00&quot;, :dash), (&quot;#000000&quot;, :dashdot)]
+fig = Figure(size=(760, 380))
+for (k, (m, title)) in enumerate((6 =&gt; &quot;June, synthetic weather&quot;, 12 =&gt; &quot;December, synthetic weather&quot;))
+    panel = Axis(fig[1, k]; xlabel=&quot;Hour of the day (UTC-5)&quot;, ylabel=&quot;Mean capacity factor&quot;, title,
+                 ylabelvisible=k == 1, xticks=0:6:24, limits=(3, 22, 0, 0.75))
+    for ((name, values), (color, style)) in zip(systems, looks)
+        shape = [mean(values[(month.(cf.time) .== m) .&amp; (local_hour .== h)]) for h in 0:23]
+        lines!(panel, 0:23, shape; color, linestyle=style, linewidth=2, label=name)
+    end
+    k == 2 &amp;&amp; Legend(fig[1, 3], panel; framevisible=false)
+end
+fig</code></pre><p><img src="../tutorial-31.png" alt/></p><pre><code class="language-julia hljs">DataFrame(system=first.(systems), mean_cf=[round(mean(v); digits=3) for (_, v) in systems])</code></pre><pre><code class="nohighlight hljs">4×2 DataFrame
+ Row │ system            mean_cf
+     │ String            Float64
+─────┼───────────────────────────
+   1 │ Tracker             0.169
+   2 │ Fixed, flat         0.134
+   3 │ Fixed, 20° south    0.148
+   4 │ Fixed, 40° south    0.149</code></pre><p>The trackers have the highest output over the year, because they produce more in the morning and in the evening. In December, when the sun stays low all day, the modules with the steepest tilt produce the most at midday.</p><h2 id="Calibrate-to-observed-generation"><a class="docs-heading-anchor" href="#Calibrate-to-observed-generation">Calibrate to observed generation</a><a id="Calibrate-to-observed-generation-1"></a><a class="docs-heading-anchor-permalink" href="#Calibrate-to-observed-generation" title="Permalink"></a></h2><p>Climate models and reanalyses can have too much or too little wind and sun. If you know what existing plants generated, you can correct for that (<a href="../calibration/">Calibration</a>).</p><p>The observed generation in this tutorial is synthetic too. The dataset above was written with 15% too much wind and 8% too much irradiance. We write it again without this bias, take that as the actual weather, and compute the existing plants&#39; generation from it. So we know the right answer and can see how close each method comes. With your own observations, the right answer is unknown. The match will also be worse, because existing plants differ from the model in their losses, outages and turbines.</p><pre><code class="language-julia hljs">actual_path = write_synthetic_dataset(joinpath(work, &quot;actual.nc&quot;))
+actual_ds = NCDataset(actual_path)
+
+wind_fleet = site_table(DataFrame(
+    name = [&quot;wind_1&quot;, &quot;wind_2&quot;, &quot;wind_3&quot;], kind = &quot;onshore_wind&quot;,
+    latitude = [42.1, 43.6, 44.4], longitude = [-78.1, -75.6, -74.2],
+    turbine = &quot;IEC_Class2_Normalized_Industry_Composite&quot;, hub_height = [80, 90, 90],
+    capacity = [120.0, 80.0, 200.0]))
+
+function tables(ds, sites)
+    cells, _ = nearest_cells(Array(ds[&quot;lat&quot;]), Array(ds[&quot;lon&quot;]), sites.latitude, sites.longitude)
+    return Dict(s.name =&gt; cell_weather(ds, cells[i, 1]) for (i, s) in enumerate(eachrow(sites)))
+end
+
+fleet_weather = tables(ds, wind_fleet)
+actual_cf = capacity_factors(wind_fleet, tables(actual_ds, wind_fleet); options...)
+hourly = DataFrame(time=actual_cf.time, generation=Matrix(actual_cf[:, wind_fleet.name]) * wind_fleet.capacity)    # MW
+monthly = combine(groupby(transform(hourly, :time =&gt; ByRow(t -&gt; firstdayofmonth(Date(t))) =&gt; :month), :month),
+                  :generation =&gt; sum =&gt; :generation)                                                               # MWh
+first(monthly, 3)</code></pre><pre><code class="nohighlight hljs">3×2 DataFrame
+ Row │ month       generation
+     │ Date        Float64
+─────┼────────────────────────
+   1 │ 2019-01-01   1.89074e5
+   2 │ 2019-02-01   1.42102e5
+   3 │ 2019-03-01   1.50664e5</code></pre><h3 id="Wind"><a class="docs-heading-anchor" href="#Wind">Wind</a><a id="Wind-1"></a><a class="docs-heading-anchor-permalink" href="#Wind" title="Permalink"></a></h3><p><code>fit_wind</code> compares the simulated generation of the fleet with the observed generation. Its default method needs only totals, such as these monthly ones.</p><pre><code class="language-julia hljs">fit = fit_wind(wind_fleet, fleet_weather, monthly; profile=PowerLaw(), wind_height=10)
+(epsilon=round(fit.epsilon; digits=3), speed_scale=round(fit.speed_scale; digits=3),
+ speed_offset=round.(fit.speed_offset; digits=2))</code></pre><pre><code class="nohighlight hljs">(epsilon = 0.834, speed_scale = 0.7, speed_offset = [1.3, 1.24, 1.27])</code></pre><p><code>epsilon</code> is the observed over the simulated generation. Here the simulated generation is 20% too high, for a wind speed that is 15% too high. The fit multiplies the wind speed at hub height by <code>speed_scale</code> and adds <code>speed_offset</code> (m/s), one for each plant.</p><p>The table <code>series</code> holds the generation of each month before and after the correction.</p><pre><code class="language-julia hljs">fig = Figure()
+ax = Axis(fig[1, 1]; ylabel=&quot;Generation (GWh per month)&quot;, xticks=(1:12, monthabbr.(1:12)),
+          title=&quot;Existing wind plants, synthetic weather and observations&quot;, limits=(nothing, nothing, 0, nothing))
+for (column, color, style, label) in ((:uncorrected, &quot;#d55e00&quot;, :dash, &quot;Simulated, uncorrected&quot;),
+                                      (:corrected, &quot;#0072b2&quot;, :solid, &quot;Simulated, corrected&quot;))
+    lines!(ax, 1:12, fit.series[!, column] ./ 1000; color, linestyle=style, linewidth=2, label)
+end
+scatter!(ax, 1:12, fit.series.observed ./ 1000; color=:black, markersize=9, label=&quot;Observed&quot;)
+Legend(fig[1, 2], ax; framevisible=false)
+fig</code></pre><p><img src="../tutorial-38.png" alt/></p><p>If you have hourly observations, <code>method = :least_squares</code> finds the scale and the offset that match them best.</p><pre><code class="language-julia hljs">fit_hourly = fit_wind(wind_fleet, fleet_weather, hourly; method=:least_squares, profile=PowerLaw(), wind_height=10)
+(speed_scale=round(fit_hourly.speed_scale; digits=3), speed_offset=round(fit_hourly.speed_offset[1]; digits=3))</code></pre><pre><code class="nohighlight hljs">(speed_scale = 0.87, speed_offset = 0.0)</code></pre><p>The scale is 1/1.15 and the offset 0, which undoes the dataset&#39;s bias exactly. It can do so only because the synthetic plants have no other difference from the model.</p><h3 id="Apply-the-correction-to-other-wind-plants"><a class="docs-heading-anchor" href="#Apply-the-correction-to-other-wind-plants">Apply the correction to other wind plants</a><a id="Apply-the-correction-to-other-wind-plants-1"></a><a class="docs-heading-anchor-permalink" href="#Apply-the-correction-to-other-wind-plants" title="Permalink"></a></h3><p><code>calibrate_wind</code> corrects the wind plants of another site table for the same <code>epsilon</code>, and leaves the PV plants as they are. For the hourly fit, copy the two values into the site table.</p><pre><code class="language-julia hljs">calibrated = calibrate_wind(sites, weather, fit.epsilon; profile=PowerLaw(), wind_height=10)
+calibrated_hourly = copy(sites)
+calibrated_hourly.speed_scale .= fit_hourly.speed_scale
+calibrated_hourly.speed_offset .= fit_hourly.speed_offset[1]
+
+actual = capacity_factors(sites, tables(actual_ds, sites); options...).ridge
+ridge = [&quot;Actual&quot; =&gt; actual, &quot;Uncorrected&quot; =&gt; cf.ridge,
+         &quot;Corrected, monthly totals&quot; =&gt; capacity_factors(calibrated, weather; options...).ridge,
+         &quot;Corrected, hourly fit&quot; =&gt; capacity_factors(calibrated_hourly, weather; options...).ridge]
+DataFrame(series=first.(ridge), mean_cf=[round(mean(v); digits=3) for (_, v) in ridge],
+          hours_above_80_percent=[count(v .&gt; 0.8) for (_, v) in ridge],
+          hours_below_5_percent=[count(v .&lt; 0.05) for (_, v) in ridge])</code></pre><pre><code class="nohighlight hljs">4×4 DataFrame
+ Row │ series                     mean_cf  hours_above_80_percent  hours_below_5_percent
+     │ String                     Float64  Int64                   Int64
+─────┼───────────────────────────────────────────────────────────────────────────────────
+   1 │ Actual                       0.409                    1469                    802
+   2 │ Uncorrected                  0.493                    2122                    445
+   3 │ Corrected, monthly totals    0.411                    1199                    271
+   4 │ Corrected, hourly fit        0.409                    1469                    802</code></pre><p>The next plot sorts the hours of the year from the highest to the lowest output.</p><pre><code class="language-julia hljs">fig = Figure()
+ax = Axis(fig[1, 1]; xlabel=&quot;Hours of the year, sorted by output&quot;, ylabel=&quot;Capacity factor&quot;,
+          title=&quot;Wind plant ridge, synthetic weather and observations&quot;, limits=(0, 8760, 0, 1))
+for ((name, values), (color, style)) in zip(ridge, [(:black, :solid), (&quot;#d55e00&quot;, :dash), (&quot;#0072b2&quot;, :solid),
+                                                    (&quot;#009e73&quot;, :dot)])
+    linewidth = name == &quot;Corrected, hourly fit&quot; ? 4 : 2
+    lines!(ax, 1:8760, sort(values; rev=true); color, linestyle=style, linewidth, label=name)
+end
+Legend(fig[1, 2], ax; framevisible=false)
+fig</code></pre><p><img src="../tutorial-44.png" alt/></p><p>Both corrections bring the mean close to the actual one. The hourly fit also gives the actual number of hours above 80% and below 5%.</p><p>The fit to monthly totals gives too few of both. Many pairs of a scale and an offset give the same total. So <code>fit_wind</code> sets the scale to 0.6 × <code>epsilon</code> + 0.2, a rule from <a href="https://doi.org/10.1016/j.energy.2016.08.068">Staffell and Pfenninger (2016)</a>, and then finds the offset that matches the total. That scale is 0.70 here, where 0.87 would be right.</p><p>If hours of low output matter to your study, use hourly observations if you can, and compare the sorted hours as in this plot.</p><h3 id="PV"><a class="docs-heading-anchor" href="#PV">PV</a><a id="PV-1"></a><a class="docs-heading-anchor-permalink" href="#PV" title="Permalink"></a></h3><p><code>fit_pv</code> finds one factor on the irradiance.</p><pre><code class="language-julia hljs">pv_fleet = site_table(DataFrame(name=[&quot;pv_1&quot;, &quot;pv_2&quot;], kind=&quot;utility_pv&quot;, latitude=[42.9, 43.9],
+                                longitude=[-78.4, -75.1], capacity=[20.0, 50.0]))
+actual_pv = capacity_factors(pv_fleet, tables(actual_ds, pv_fleet); options...)
+observed_pv = DataFrame(year=[2019], generation=[sum(Matrix(actual_pv[:, pv_fleet.name]) * pv_fleet.capacity)])    # MWh
+pv_fit = fit_pv(pv_fleet, tables(ds, pv_fleet), observed_pv; sun_offset=Minute(-30))
+(epsilon=round(pv_fit.epsilon; digits=3), ghi_scale=round(pv_fit.ghi_scale; digits=3))</code></pre><pre><code class="nohighlight hljs">(epsilon = 0.898, ghi_scale = 0.924)</code></pre><p>The 8% of extra irradiance would need a factor of 1/1.08 = 0.926. The fit is slightly lower because the dataset also has too much wind, which cools the modules and raises their output.</p><h2 id="Write-the-files-for-ACORN"><a class="docs-heading-anchor" href="#Write-the-files-for-ACORN">Write the files for ACORN</a><a id="Write-the-files-for-ACORN-1"></a><a class="docs-heading-anchor-permalink" href="#Write-the-files-for-ACORN" title="Permalink"></a></h2><p>ACORN reads the capacity factors of a weather year from one wind file and one solar file.</p><pre><code class="language-julia hljs">calibrated.ghi_scale .= pv_fit.ghi_scale
+final = capacity_factors(calibrated, weather; options...)
+wind_file = write_sienna_series(joinpath(work, &quot;wind_2019.csv&quot;), final, 2019; sites=[&quot;ridge&quot;, &quot;shelf&quot;])
+solar_file = write_sienna_series(joinpath(work, &quot;solar_2019.csv&quot;), final, 2019; sites=[&quot;field&quot;, &quot;roofs&quot;])
+foreach(println, first(eachline(solar_file), 20)[[1, 15, 16, 17, 18]])</code></pre><pre><code class="nohighlight hljs">datetime,field,roofs
+2019-01-01 13:00:00,0.0,0.0
+2019-01-01 14:00:00,0.03959421544915369,0.12419157828639998
+2019-01-01 15:00:00,0.23955073237631394,0.2943481651839618
+2019-01-01 16:00:00,0.231143469945984,0.386857082733151
+</code></pre><p>In ACORN, the plants&#39; names must be those of the units in the run&#39;s tables. For another model, write <code>final</code> in the format it needs. <a href="../capacity_factors/#files-for-acorn">Capacity factors</a> has the details.</p><h2 id="Next-steps"><a class="docs-heading-anchor" href="#Next-steps">Next steps</a><a id="Next-steps-1"></a><a class="docs-heading-anchor-permalink" href="#Next-steps" title="Permalink"></a></h2><ul><li><a href="../weather/">Weather from a gridded dataset</a>: other names, units, calendars and data that are not hourly.</li><li><a href="../sites/">Site table</a>: every column and its default.</li><li><a href="../calibration/">Calibration</a>: the other corrections, such as the clear-sky index mapping of the irradiance.</li><li><a href="../api/">API reference</a>: every function.</li></ul></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../">« Home</a><a class="docs-footer-nextpage" href="../weather/">Weather from a gridded dataset »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Thursday 24 December 2026 21:28">Thursday 24 December 2026</span>. Using Julia version 1.12.7.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
