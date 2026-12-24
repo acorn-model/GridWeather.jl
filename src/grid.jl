@@ -3,9 +3,14 @@
 const EARTH_RADIUS_KM = 6371.0088  # mean Earth radius (IUGG)
 
 """
-    haversine_km(lat1, lon1, lat2, lon2)
+    haversine_km(lat1, lon1, lat2, lon2) -> Float64
 
-Great-circle distance in km between two points given in degrees.
+Great-circle distance in km between two points, given in degrees.
+
+# Example
+```julia
+haversine_km(42.0, -76.0, 43.0, -76.0)    # 111.2
+```
 """
 function haversine_km(lat1, lon1, lat2, lon2)
     a = sind((lat2 - lat1) / 2)^2 + cosd(lat1) * cosd(lat2) * sind((lon2 - lon1) / 2)^2
@@ -15,12 +20,28 @@ end
 """
     nearest_cells(lat, lon, site_lat, site_lon; k = 1) -> (cells, distances)
 
-The `k` grid cells nearest to each site, by great-circle distance. `lat` and `lon` are the cell centers: two matrices
-of the same size (a curvilinear grid, such as WRF's `XLAT` and `XLONG`), or two vectors (a regular grid, whose cells
-are all their pairs). Longitudes may be given in [-180, 180) or [0, 360).
+Find the `k` grid cells nearest to each site, by great-circle distance.
 
-Returns `cells`, a `length(site_lat)` × `k` matrix of `CartesianIndex{2}` into the grid (row = site, nearest first),
-and `distances`, the matching distances in km.
+# Arguments
+- `lat`, `lon`: the centers of the grid's cells, in degrees. Two vectors describe a regular grid, whose cells are all
+  their pairs. Two matrices of the same size describe a curvilinear grid, such as WRF's `XLAT` and `XLONG`.
+- `site_lat`, `site_lon`: vectors with the sites' coordinates, in degrees.
+- `k`: how many cells to return for each site.
+
+Longitudes can run from -180 to 180 or from 0 to 360, and the grid and the sites can differ in this.
+
+# Returns
+- `cells`: a matrix with one row per site and `k` columns, nearest first. Each entry is a `CartesianIndex` with two
+  indices: latitude, then longitude for a regular grid, or the matrices' own order for a curvilinear one.
+- `distances`: a matrix of the same shape with the distances in km.
+
+# Example
+```julia
+lat, lon = 40:0.5:45, 280:0.5:287                # a regular grid, longitudes from 0 to 360
+cells, km = nearest_cells(lat, lon, [42.6], [-76.2])
+i_lat, i_lon = Tuple(cells[1, 1])
+lat[i_lat], lon[i_lon]                           # (42.5, 284.0)
+```
 """
 function nearest_cells(lat::AbstractMatrix, lon::AbstractMatrix, site_lat::AbstractVector, site_lon::AbstractVector;
                        k::Integer = 1)

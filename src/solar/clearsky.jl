@@ -6,25 +6,43 @@ const KC_BAND = (0.15, 0.30)                  # the cos(zenith) band whose corre
 const KC_PROBS = collect(0.01:0.01:0.99)      # the quantiles of a mapping
 const KC_MIN_HOURS = 200                      # fewer hours with a kc in a month's window: too few for quantiles
 
+# pvlib's clearsky.haurwitz has 0.059 in the exponent; at cos z = 0.15 its GHI is 1.3% lower. A mapping fitted with
+# either applies with the same one.
 """
     clearsky_haurwitz(cos_zenith) -> Float64
 
-Clear-sky GHI (W/m^2) by Haurwitz's model, 1098 cos z exp(-0.057 / cos z) for the solar zenith angle z (Haurwitz 1945,
-doi:10.1175/1520-0469(1945)002<0154:IIRTCA>2.0.CO;2, in the form of Reno, Hansen and Stein 2012, SAND2012-2389, eq.
-18), and 0 with the sun at or below the horizon. It needs only the sun's position, so it can serve any product.
+Clear-sky GHI (W/m^2) by Haurwitz's model, 1098 cos z exp(-0.057 / cos z), where z is the sun's zenith angle. It is 0
+with the sun at or below the horizon.
+
+The model needs only the sun's position, so it works for any dataset ([Haurwitz
+1945](https://doi.org/10.1175/1520-0469%281945%29002%3C0154:IIRTCA%3E2.0.CO;2), in the form of Reno, Hansen and Stein
+2012, SAND2012-2389, eq. 18).
+
+# Example
+```julia
+clearsky_haurwitz(cosd(40))    # 781
+```
 """
-# pvlib's clearsky.haurwitz has 0.059 in the exponent; at cos z = 0.15 its GHI is 1.3 % lower. A mapping fitted with
-# either applies with the same one.
 clearsky_haurwitz(cos_zenith::Real) = cos_zenith > 0 ? 1098 * cos_zenith * exp(-0.057 / cos_zenith) : 0.0
 
 """
     hour_means(values[, times]) -> Vector{Float64}
 
-Means over hours of a series of instantaneous values at hourly time stamps: the value at each stamp becomes the mean
-of the values at the two ends of the hour that ends there. Without `times`, the stamps are taken as consecutive hours.
-With `times`, a value whose stamp is not one hour after the previous one (the first, or one after a gap such as a
-dropped 29 February) keeps its own value, as does the first. With hour means, use the sun's position at the middle of
-the hour (`sun_offset = Minute(-30)`).
+Turn values at hourly time stamps into means over the hours that end at the stamps.
+
+The mean of an hour is that of the values at its two ends. Use the result with `sun_offset = Minute(-30)`, so that the
+sun's position is taken at the middle of the hour.
+
+# Arguments
+- `values`: a vector of values at the time stamps, such as instantaneous GHI.
+- `times`: their time stamps. Without them, the values are taken to be one hour apart.
+
+The first value stays as it is. With `times`, so does each value that follows a gap, such as a dropped 29 February.
+
+# Example
+```julia
+hour_means([0.0, 100.0, 300.0])    # [0.0, 50.0, 200.0]
+```
 """
 function hour_means(values::AbstractVector, times = nothing)
     times === nothing || length(times) == length(values) || throw(ArgumentError("values and times differ in length"))
@@ -36,13 +54,28 @@ end
 """
     kc_table(ghi, times, latitude, longitude; sun_offset = Minute(-30), min_cos = 0.15) -> DataFrame
 
-The clear-sky index of a series of hourly GHI (W/m^2) at one place: a table with `time`, `month` (the UTC month of the
-sun's position), `cos_zenith`, `clearsky` ([`clearsky_haurwitz`](@ref)), `ghi` and `kc` (GHI over clear-sky GHI, `NaN`
-in hours whose `cos_zenith` is below `min_cos` or whose GHI is missing). The sun's position is taken at `times` plus
-`sun_offset`: `Minute(-30)`, the default, for hour means stamped at the end of their hour.
+The clear-sky index of one place's GHI: the ratio of GHI to the GHI of a clear sky ([`clearsky_haurwitz`](@ref)).
 
-The tables of several places and of ground stations can be stacked (`vcat`) into the samples that
-[`fit_kc_mapping`](@ref) takes.
+# Arguments
+- `ghi`: hourly global horizontal irradiance, W/m^2; `missing` and `NaN` are allowed.
+- `times`: `DateTime`s in UTC.
+- `latitude`, `longitude`: degrees north and east.
+- `sun_offset`: when to compute the sun's position, relative to `times`. The default is for hour means stamped at the
+  end of their hour.
+- `min_cos`: hours in which the cosine of the sun's zenith angle is below this have no index.
+
+# Returns
+A table with the columns `time`, `month` (the UTC month at the sun's position), `cos_zenith`, `clearsky` (W/m^2), `ghi`
+and `kc`, the index. `kc` is `NaN` in hours without one. Stack the tables of several places with `vcat` for
+[`fit_kc_mapping`](@ref).
+
+# Example
+```julia
+using RenewableCF, Dates
+
+k = kc_table([700.0, 350.0], [DateTime(2019, 6, 21, 17), DateTime(2019, 6, 21, 18)], 42.5, -76.0)
+k.kc    # [0.72, 0.36]
+```
 """
 function kc_table(ghi::AbstractVector, times::AbstractVector, latitude::Real, longitude::Real;
                   sun_offset::Period = Minute(-30), min_cos::Real = KC_MIN_COS)
@@ -58,12 +91,20 @@ end
 """
     KcMapping
 
-A month-by-month mapping of a product's clear-sky index onto observed ones, which [`fit_kc_mapping`](@ref) fits and
-[`correct_ghi`](@ref) applies. Fields: `probs` (the quantile levels), `observed` and `reference` (12 × `length(probs)`:
-each month's quantiles of the observed kc and of the product's kc over the fitted period), `kc_max` (each month's
-largest observed kc, a cap on corrected values), `low_sun` (each month's factor for hours with the sun up but `cos z`
-below `min_cos`), `min_cos`, `band` and `window` (the months on each side of a month that its quantiles pool).
-[`kc_mapping_table`](@ref) writes one as a table and `KcMapping(table)` reads it back.
+A month-by-month mapping of a dataset's clear-sky index onto that of ground stations. [`fit_kc_mapping`](@ref) makes
+one and [`correct_ghi`](@ref) applies it.
+
+`KcMapping(table)` reads one from the table that [`kc_mapping_table`](@ref) writes.
+
+# Fields
+- `probs`: the quantile levels.
+- `observed`, `reference`: each month's quantiles of the stations' index and of the dataset's (12 rows, one column per
+  level).
+- `kc_max`: each month's largest observed index, the cap on corrected values.
+- `low_sun`: each month's factor on GHI for hours with the sun up but lower than `min_cos`.
+- `min_cos`: hours with a lower cosine of the sun's zenith angle have no index.
+- `band`: the range of that cosine that `low_sun` was computed from.
+- `window`: how many months on each side of a month its quantiles include.
 """
 struct KcMapping
     probs::Vector{Float64}
@@ -107,19 +148,38 @@ end
     fit_kc_mapping(observed, reference; probs = 0.01:0.01:0.99, window = 1, min_cos = 0.15, band = (0.15, 0.30))
         -> KcMapping
 
-Fit a mapping of a product's clear-sky index kc onto observed kc, for each calendar month: the quantiles at `probs` of
-the observed kc and of the product's kc in the hours of that month and of `window` months on each side (with the
-default, a three-month window centered on the month), pooled over every place in each sample. `observed` and
-`reference` are tables like [`kc_table`](@ref)'s (columns `month`, `kc` and `cos_zenith`), stacked over the ground
-stations and over the product's cells; they need not cover the same hours or places. Hours whose `cos_zenith` is
-below `min_cos` are left out.
+Fit a mapping of a dataset's clear-sky index onto the index measured at ground stations, for each calendar month.
 
-[`correct_ghi`](@ref) applies the mapping by quantile delta mapping (Cannon, Sobie and Murdock 2015,
-doi:10.1175/JCLI-D-14-00754.1) in its ratio form. Each month also gets `kc_max`, its window's largest observed kc, and
-`low_sun`, the ratio of corrected to uncorrected GHI over the reference's hours of the month with `cos_zenith` in
-`band`, each corrected with its quantile level in the pooled reference: the factor that hours with the sun up but below
-`min_cos`, which have no kc, take. The reference's lowest quantile must be above 0, since the correction divides by
-the reference's quantiles: mark hours with the sun up and no GHI as missing rather than 0.
+# Arguments
+- `observed`: the stations' tables from [`kc_table`](@ref), stacked with `vcat`. Only the columns `month`, `kc` and
+  `cos_zenith` are used.
+- `reference`: the same for the dataset's grid cells. It need not cover the same hours or places as `observed`.
+- `probs`: the quantile levels to store.
+- `window`: how many months on each side of a month to include. The default gives windows of three months.
+- `min_cos`: hours with a lower cosine of the sun's zenith angle are left out.
+- `band`: the range of that cosine from which the factor for hours with a low sun is computed.
+
+# Returns
+A [`KcMapping`](@ref), for [`correct_ghi`](@ref). It holds each month's quantiles of the two indices, the largest
+observed index, and a factor for hours with the sun up but below `min_cos`: the ratio of corrected to uncorrected GHI
+over the reference's hours in `band`.
+
+It stops with an error if a month's window has no hours with an index in either table, or if the reference's lowest quantile is 0. Mark daytime hours without
+data as `NaN` instead of 0.
+
+# Example
+```julia
+using RenewableCF, Dates
+
+t = collect(DateTime(2019, 1, 1):Hour(1):DateTime(2019, 12, 31, 23))
+clear = clearsky_haurwitz.(cosd.(sun_position(42.5, -76.0, t; offset = Minute(-30)).zenith))
+station = clear .* (0.6 .+ 0.3 .* sin.((1:8760) ./ 13))    # made-up measurements
+cell = clear .* (0.8 .+ 0.1 .* sin.((1:8760) ./ 17))       # a made-up dataset with too few clouds
+
+mapping = fit_kc_mapping(kc_table(station, t, 42.5, -76.0), kc_table(cell, t, 42.5, -76.0))
+corrected = correct_ghi(mapping, cell, t, 42.5, -76.0)
+sum.((station, cell, corrected)) ./ 1000                   # (1214, 1618, 1214) kWh/m^2
+```
 """
 function fit_kc_mapping(observed, reference; probs = KC_PROBS, window::Integer = 1, min_cos::Real = KC_MIN_COS,
                         band = KC_BAND)
@@ -167,14 +227,29 @@ end
 """
     apply_kc_mapping(mapping, kc, months) -> Vector{Float64}
 
-Corrected clear-sky indices: each finite value x of `kc` (with its calendar month in `months`) becomes
-Q_obs(τ) x / Q_ref(τ), quantile delta mapping in its ratio form (Cannon et al. 2015), where τ is x's quantile level
-within the series `kc` itself (the hours of its month's window) and Q_obs and Q_ref are the mapping's quantile
-functions for that month, interpolated linearly between the levels and held at the end levels beyond them. The result
-is bounded below by 0 and above by the month's `kc_max`. On the pooled reference sample of the fit, this is plain
-quantile mapping; on another series (one place of the sample, another period or another climate), it keeps that
-series' departure from the pooled reference at each quantile. Each month's window must hold at least 200 finite values
-of `kc`, or the series' own quantiles can't be estimated: correct at least a year at a time. `NaN` stays `NaN`.
+Correct a series of clear-sky indices with a [`KcMapping`](@ref). [`correct_ghi`](@ref) does this for a series of GHI.
+
+# Arguments
+- `mapping`: from [`fit_kc_mapping`](@ref).
+- `kc`: the indices of one place, as in the column `kc` of [`kc_table`](@ref).
+- `months`: the calendar month of each value.
+
+Each value `x` becomes `Q_obs(τ) x / Q_ref(τ)`, where `τ` is the quantile level of `x` within `kc` in the hours of its
+month's window, and `Q_obs` and `Q_ref` are the mapping's quantiles for that month. This is quantile delta mapping in
+its ratio form ([Cannon, Sobie and Murdock 2015](https://doi.org/10.1175/JCLI-D-14-00754.1)). On the sample that the
+mapping was fitted to, it is plain quantile mapping. Another place, period or climate keeps its ratio to that sample at
+each quantile.
+
+# Returns
+The corrected indices, between 0 and the month's `kc_max`. `NaN` stays `NaN`. It stops with an error if a month's window
+has fewer than 200 values, so correct at least a year at a time.
+
+# Example
+With `mapping`, `cell` and `t` from the example of [`fit_kc_mapping`](@ref):
+```julia
+k = kc_table(cell, t, 42.5, -76.0)
+kc = apply_kc_mapping(mapping, k.kc, k.month)
+```
 """
 function apply_kc_mapping(mp::KcMapping, kc::AbstractVector, months::AbstractVector)
     length(kc) == length(months) || throw(ArgumentError("kc and months differ in length"))
@@ -195,12 +270,26 @@ end
 """
     correct_ghi(mapping, ghi, times, latitude, longitude; sun_offset = Minute(-30)) -> Vector{Float64}
 
-GHI (W/m^2) of one place corrected by a [`KcMapping`](@ref): hours with `cos z` at least the mapping's `min_cos` get
-the clear-sky GHI times their corrected kc ([`apply_kc_mapping`](@ref), with τ from this series), hours with the sun
-up but lower get their GHI times the month's `low_sun` factor, and other hours keep their GHI. `ghi` is a series of
-hour means stamped at the end of their hour (see [`hour_means`](@ref) for a product with instantaneous values), and
-`sun_offset` is as in [`kc_table`](@ref). The series should span a year or more, so that each month's window holds
-enough hours for its own quantiles.
+Correct one place's GHI with a mapping fitted to ground stations.
+
+# Arguments
+- `mapping`: from [`fit_kc_mapping`](@ref).
+- `ghi`: hour means of global horizontal irradiance (W/m^2), stamped at the end of their hour. [`hour_means`](@ref)
+  makes them from instantaneous values. The series should cover a year or more.
+- `times`: `DateTime`s in UTC.
+- `latitude`, `longitude`: degrees north and east.
+- `sun_offset`: as in [`kc_table`](@ref).
+
+# Returns
+The corrected GHI (W/m^2). An hour with an index gets the clear-sky GHI times its corrected index
+([`apply_kc_mapping`](@ref)). An hour with the sun up but lower than the mapping's `min_cos` gets its GHI times the
+month's factor `low_sun`. Other hours keep their GHI.
+
+# Example
+With `mapping`, `cell` and `t` from the example of [`fit_kc_mapping`](@ref):
+```julia
+corrected = correct_ghi(mapping, cell, t, 42.5, -76.0)
+```
 """
 function correct_ghi(mp::KcMapping, ghi::AbstractVector, times::AbstractVector, latitude::Real, longitude::Real;
                      sun_offset::Period = Minute(-30))
@@ -220,9 +309,20 @@ end
 """
     kc_mapping_table(mapping) -> DataFrame
 
-A [`KcMapping`](@ref) as a table, one row per month and quantile level: `month`, `prob`, `observed` and `reference`
-(the quantiles), and the month's `kc_max` and `low_sun`, with `min_cos`, `band_low`, `band_high` and `window` repeated
-on every row. `KcMapping(table)` reads it back.
+A [`KcMapping`](@ref) as a table, to save it. `KcMapping(table)` reads it back.
+
+# Returns
+A table with one row per month and quantile level. Its columns are `month`, `prob`, `observed` and `reference` (the
+quantiles), `kc_max`, `low_sun`, `min_cos`, `band_low`, `band_high` and `window`.
+
+# Example
+With `mapping` from the example of [`fit_kc_mapping`](@ref):
+```julia
+using CSV, DataFrames
+
+CSV.write("mapping.csv", kc_mapping_table(mapping))
+mapping = KcMapping(CSV.read("mapping.csv", DataFrame))
+```
 """
 function kc_mapping_table(mp::KcMapping)
     n = length(mp.probs)

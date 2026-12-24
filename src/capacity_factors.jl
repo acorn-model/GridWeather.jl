@@ -4,12 +4,42 @@
     capacity_factors(sites, weather; profile, wind_height, upper_height = nothing, density = true, smoothing = true,
                      sun_offset = Minute(0)) -> DataFrame
 
-Hourly capacity factors of every site in `sites` (from [`site_table`](@ref)). `weather` maps each site's `name` to its
-weather table; sites in the same grid cell can share one table. Every table needs a `time` column (`DateTime`, UTC),
-the same in all of them, and the columns [`wind_capacity_factor`](@ref) (wind) or [`solar_capacity_factor`](@ref)
-(PV) lists. The keywords go to those functions.
+Compute the hourly capacity factors of every plant in a site table.
 
-Returns a `DataFrame` with `time` and one column per site, named by `name`.
+# Arguments
+- `sites`: from [`site_table`](@ref).
+- `weather`: a `Dict` from each plant's name to its weather table. Plants in the same grid cell can share a table. Each
+  table has a column `time` (`DateTime`, UTC), the same in all of them, and the columns that
+  [`wind_capacity_factor`](@ref) or [`solar_capacity_factor`](@ref) lists.
+- `profile`: how to get the wind speed at hub height ([`WindProfile`](@ref)): `AtHubHeight()`, `PowerLaw()`,
+  `TwoHeightPowerLaw()`, `LogLaw()` or `MoninObukhov()`.
+- `wind_height`: height (m) of the weather tables' `wind_speed`.
+- `upper_height`: height (m) of `wind_speed_upper`, which only `TwoHeightPowerLaw` needs.
+- `density`: whether to correct the wind speed for the air's density. It needs `temperature` and `pressure`.
+- `smoothing`: whether to smooth the power curve to represent a group of turbines.
+- `sun_offset`: when to compute the sun's position, relative to the time stamp: `Minute(0)` for irradiance at the time
+  stamp, `Minute(-30)` for the mean of the hour that ends at the time stamp.
+
+`profile` and `wind_height` are required even if every plant is PV; they then have no effect.
+
+# Returns
+A `DataFrame` with `time` and one column per plant, named by `name`. The values are output as a fraction of the plant's
+rating (the AC rating for PV). An hour with a `NaN` input gives `NaN`, except that PV gives 0 without sun if `ghi` is
+not `NaN`.
+
+It stops with an error if a plant has no weather, if the tables' times differ, or if a table lacks a column.
+
+# Example
+```julia
+using RenewableCF, DataFrames, Dates
+
+sites = site_table(DataFrame(name = ["ridge", "field"], kind = ["onshore_wind", "utility_pv"],
+                             latitude = [42.5, 42.6], longitude = [-76.0, -76.2]))
+weather = DataFrame(time = [DateTime(2019, 6, 21, 17)], wind_speed = [7.0], temperature = [293.0],
+                    pressure = [98_000.0], ghi = [850.0])
+cf = capacity_factors(sites, Dict("ridge" => weather, "field" => weather); profile = PowerLaw(), wind_height = 10)
+cf.ridge, cf.field    # ([0.774], [0.755])
+```
 """
 function capacity_factors(sites, weather::AbstractDict; profile::WindProfile, wind_height::Real,
                           upper_height = nothing, density::Bool = true, smoothing::Bool = true,

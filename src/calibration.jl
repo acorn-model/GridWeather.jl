@@ -13,14 +13,27 @@ const GHI_SCALE_MAX = 16.0
 """
     online_capacity(sites, times) -> DataFrame
 
-Capacity online (MW) at each of `times` for every site in `sites`, from the site table's columns `capacity` (MW) and,
-if present, `online_date` and `retirement_date` (`Date` or `DateTime`, UTC). A site counts from its `online_date`
-(from the start, if the column or the value is missing) up to but not including its `retirement_date` (to the end, if
-missing). `capacity` is the rating that the site's capacity factors are relative to: the nameplate of a wind plant,
-the AC rating of a PV plant.
+The capacity (MW) of each plant that is online at each time.
 
-Returns a `DataFrame` with `time` and one column per site, named by `name`: the form that [`fit_wind`](@ref) and
-[`fit_pv`](@ref) take as `capacity`.
+The fits compute this themselves. Use it to see the capacity they use, or as the form of a table of your own for their
+keyword `capacity`.
+
+# Arguments
+- `sites`: a table with the columns `name` and `capacity` (MW; the AC rating for PV). The optional columns `online_date`
+  and `retirement_date` (`Date` or `DateTime`, UTC) say when the plant runs: from the first, up to but not including the
+  second. A missing date means no limit on that side.
+- `times`: a vector of `DateTime`s.
+
+# Returns
+A `DataFrame` with `time` and one column per plant, named by `name`.
+
+# Example
+```julia
+using RenewableCF, DataFrames, Dates
+
+plants = DataFrame(name = ["a", "b"], capacity = [100.0, 50.0], online_date = [missing, Date(2019, 7, 1)])
+online_capacity(plants, [DateTime(2019, 6, 30), DateTime(2019, 7, 1)]).b    # [0.0, 50.0]
+```
 """
 function online_capacity(sites, times::AbstractVector)
     t = DateTime.(times)
@@ -47,57 +60,71 @@ _date(s, c::Symbol, default) = _has(s, c) && !ismissing(getproperty(s, c)) ? Dat
              upper_height = nothing, density = true, smoothing = true, scale_bounds = (0.2, 2.0),
              offset_bounds = (-5.0, 5.0)) -> NamedTuple
 
-Fit the calibration u' = max(a u + b, 0) of hub-height wind speed u (a is `speed_scale`, b is `speed_offset`, m/s)
-for a fleet of wind plants to the fleet's observed generation.
+Fit a correction of the wind speed to the observed generation of a fleet of wind plants.
 
-- `sites`: the fleet, from [`site_table`](@ref), all of one kind.
-- `weather`: each site's weather table by `name`, as [`capacity_factors`](@ref) takes it. The keywords `profile`,
-  `wind_height`, `upper_height`, `density` and `smoothing` are those of [`wind_capacity_factor`](@ref).
-- `observed`: observed generation, hourly, monthly or annual; see below.
-- `capacity`: the capacity online (MW) in each hour, a table like [`online_capacity`](@ref)'s. With `nothing`,
-  `online_capacity` builds it from the site table's `capacity`, `online_date` and `retirement_date`.
+The wind speed u at hub height becomes max(`speed_scale` u + `speed_offset`, 0). To correct other sites for the same
+bias, pass the fitted `epsilon` to [`calibrate_wind`](@ref).
 
-`observed` is a table with `generation` and one of these columns, which sets its periods:
-- `time` (`DateTime`, UTC, on the weather's time stamps), with `generation` in MW, the mean over the hour;
-- `month` (a `Date` or `DateTime` in the month; months are UTC calendar months), with `generation` in MWh;
-- `year` (an integer; years are UTC calendar years), with `generation` in MWh.
+# Arguments
+- `sites`: the fleet, from [`site_table`](@ref), all of one kind. It needs the column `capacity` (MW) unless you pass
+  the keyword `capacity`.
+- `weather`: each plant's weather table by `name`, as for [`capacity_factors`](@ref).
+- `observed`: the observed generation; see below.
+- `capacity`: hourly capacity online (MW), a table like that of [`online_capacity`](@ref). Without it, the capacity
+  comes from the site table's `capacity`, `online_date` and `retirement_date`.
+- `method`: `:energy` or `:least_squares`; see below.
+- `profile`, `wind_height`, `upper_height`, `density`, `smoothing`: as for [`capacity_factors`](@ref).
+- `scale_bounds`, `offset_bounds`: where `:least_squares` searches, the second in m/s.
 
-An optional `site` column says which sites a row's generation covers: a site's `name`, a vector of names, or `missing`
-for the whole fleet (the default without the column). A table can mix rows for single plants, groups of plants and the
-whole fleet, and rows can overlap: an hour that falls in two rows counts in each.
+`observed` is a table with the column `generation` and one of these:
+- `time`: a `DateTime` in UTC, one of the weather's time stamps; `generation` is in MW, the mean of the hour;
+- `month`: any `Date` or `DateTime` in a UTC calendar month; `generation` is in MWh;
+- `year`: an integer, a UTC calendar year; `generation` is in MWh.
 
-The simulated generation of a row is the sum, over the hours of its period and the sites it covers, of capacity online
-times capacity factor. The fit uses the rows whose period lies in the weather. For a month or a year, the weather must
-cover every hour of it; partly covered months and years are left out, with a warning. Weather with 29 February dropped
-therefore loses the February of each leap year from a monthly table, and each leap year from an annual one. The fit also
-leaves out rows whose generation is missing or `NaN`, and rows with missing weather at a site that the row covers and
-that is online. An hourly table can have gaps: hours without a row are not used. The fit starts from uncorrected speeds,
-whatever the site table's calibration terms are.
+A row covers the whole fleet, unless the optional column `site` has a plant's name or a vector of names. Rows can
+overlap: an hour that falls in two rows counts in both.
 
-`method = :energy` is Staffell and Pfenninger's correction (2016, doi:10.1016/j.energy.2016.08.068, section 3.2):
+The fit leaves out:
+- months and years that the weather covers only in part, with a warning. Weather without 29 February covers no leap
+  year and none of their Februaries;
+- rows for times outside the weather, without a warning;
+- rows whose generation is `missing` or `NaN`;
+- rows with `NaN` weather at a plant that they cover and that is online.
 
-1. The bias ε is the ratio of the observed to the simulated generation summed over the fitted rows (their eq. 2).
-2. a = 0.6 ε + 0.2 for every site (their eq. 6).
-3. Each site's b is the one for which its generation from the corrected speeds (their eq. 5) is ε times its uncorrected
-   generation (their eq. 4), both summed over the hours of the rows that cover the site, with each hour weighted by the
-   capacity online. It is found by bisection. A site with no capacity online in those hours gets `NaN`.
+The fit starts from the uncorrected wind speed, whatever calibration the site table has.
 
-The corrected generation, summed over the fitted rows, then equals the observed generation. To correct other sites
-(new sites, or the fleet's sites with other turbines) for the same bias, pass ε to [`calibrate_wind`](@ref).
+The methods:
+- `:energy` matches the total generation ([Staffell and Pfenninger 2016](https://doi.org/10.1016/j.energy.2016.08.068),
+  section 3.2). `speed_scale` is 0.6 `epsilon` + 0.2. Each plant's `speed_offset` is the one for which its corrected
+  generation is `epsilon` times its uncorrected generation.
+- `:least_squares` finds the one `speed_scale` and `speed_offset` for the whole fleet that minimize the squared errors
+  of the generation. It needs hourly observations, and warns if a value ends at a bound.
 
-`method = :least_squares` fits one a and one b for the whole fleet that minimize the sum of squared differences
-between the observed and simulated generation of the rows, one of the alternatives that Staffell and Pfenninger mention
-but don't use (section 3.2). It needs an hourly `observed`. It searches for a in `scale_bounds`, and for b in
-`offset_bounds` at each trial value of a, by golden-section search, which assumes that the sum of squares has a single
-minimum in each interval. It warns if a or b ends at a bound.
-
-Returns a named tuple with fields:
+# Returns
+A named tuple with:
 - `method`;
-- `epsilon`: ε, the observed generation over the uncorrected simulated generation;
-- `speed_scale`: a;
-- `speed_offset`: b for each site, in the order of `sites`;
-- `series`: a `DataFrame` with a row for each fitted row of `observed`: its `time`, `month` or `year`, its `site` (if
-  `observed` has one), and its `observed`, `uncorrected` and `corrected` generation (MW or MWh).
+- `epsilon`: the bias, the observed over the uncorrected simulated generation;
+- `speed_scale`;
+- `speed_offset`: m/s, one value per plant in the order of `sites`. With `:energy`, it is `NaN` for a plant with no
+  capacity online in the fitted rows that cover it;
+- `series`: a `DataFrame` with one row per fitted row of `observed`: its period, its `site` if there is one, and the
+  `observed`, `uncorrected` and `corrected` generation (MW or MWh).
+
+# Example
+```julia
+using RenewableCF, DataFrames, Dates
+
+t = collect(DateTime(2019, 1, 1):Hour(1):DateTime(2019, 12, 31, 23))
+weather = DataFrame(time = t, wind_speed = 6 .+ 3 .* sin.((1:8760) ./ 11), temperature = 283.0, pressure = 99_000.0)
+fleet = site_table(DataFrame(name = ["old_1"], kind = ["onshore_wind"], latitude = [42.6], longitude = [-75.9],
+                             capacity = [100.0]))
+observed = DataFrame(year = [2019], generation = [300_000.0])    # MWh
+
+fit = fit_wind(fleet, Dict("old_1" => weather), observed; profile = PowerLaw(), wind_height = 10)
+fit.epsilon         # 0.606
+fit.speed_scale     # 0.564
+fit.speed_offset    # [1.48] m/s
+```
 """
 function fit_wind(sites, weather::AbstractDict, observed; capacity = nothing, method::Symbol = :energy,
                   profile::WindProfile, wind_height::Real, upper_height = nothing, density::Bool = true,
@@ -130,17 +157,31 @@ end
     calibrate_wind(sites, weather, epsilon; profile, wind_height, upper_height = nothing, density = true,
                    smoothing = true) -> DataFrame
 
-Apply Staffell and Pfenninger's (2016, doi:10.1016/j.energy.2016.08.068, section 3.2) correction for the bias
-`epsilon` (the observed over the simulated generation; the `epsilon` of [`fit_wind`](@ref)) to every wind site in
-`sites` (from [`site_table`](@ref)). Returns a copy of `sites` in which each wind site has `speed_scale`
-a = 0.6 epsilon + 0.2 (their eq. 6) and its own `speed_offset` b: the one for which the site's mean capacity factor
-from the corrected speeds (their eq. 5), over the hours of its weather table, is `epsilon` times its uncorrected mean
-capacity factor (their eq. 4). b is found by bisection, and depends on the site's turbine and distribution of wind
-speeds. Rows of other kinds are copied unchanged.
+Correct the wind speed at other wind sites for the bias of an existing fleet, with the method `:energy` of
+[`fit_wind`](@ref).
 
-`weather` is as in [`capacity_factors`](@ref), and the keywords are those of [`wind_capacity_factor`](@ref). Since b
-depends on the hours it is computed over, call `calibrate_wind` once on the whole weather record rather than year by
-year. Hours with missing weather are left out.
+# Arguments
+- `sites`: from [`site_table`](@ref). Rows of PV plants are copied unchanged.
+- `weather`: each wind site's weather table by `name`, as for [`capacity_factors`](@ref).
+- `epsilon`: the observed over the simulated generation, from [`fit_wind`](@ref).
+- `profile`, `wind_height`, `upper_height`, `density`, `smoothing`: the same as in the fit.
+
+# Returns
+A copy of `sites` with `speed_scale` and `speed_offset` filled in, which [`capacity_factors`](@ref) then applies.
+`speed_scale` is 0.6 `epsilon` + 0.2 for every site ([Staffell and Pfenninger
+2016](https://doi.org/10.1016/j.energy.2016.08.068), eq. 6). Each site has its own `speed_offset`: the one for which its
+mean capacity factor over the hours of its weather table is `epsilon` times the uncorrected mean.
+
+The offset depends on the hours in the weather table. Call this once on the whole record instead of year by year. Hours
+with `NaN` weather are left out.
+
+# Example
+With `weather` and `fit` from the example of [`fit_wind`](@ref):
+```julia
+new = site_table(DataFrame(name = ["new_1"], kind = ["onshore_wind"], latitude = [42.7], longitude = [-75.5]))
+new = calibrate_wind(new, Dict("new_1" => weather), fit.epsilon; profile = PowerLaw(), wind_height = 10)
+new.speed_offset    # [1.48] m/s
+```
 """
 function calibrate_wind(sites, weather::AbstractDict, epsilon::Real; profile::WindProfile, wind_height::Real,
                         upper_height = nothing, density::Bool = true, smoothing::Bool = true)
@@ -164,21 +205,43 @@ end
 """
     fit_pv(sites, weather, observed; capacity = nothing, sun_offset = Minute(0)) -> NamedTuple
 
-Fit `ghi_scale` for a fleet of PV plants (all of one kind) to the fleet's observed generation: the scale of
-irradiance (GHI, and DNI and DHI if the weather has them) for which the fleet's simulated generation, summed over the
-fitted rows, equals the observed generation, found by bisection. `sites`, `weather`, `observed` and `capacity` are
-as in [`fit_wind`](@ref), and rows are chosen the same way; `sun_offset` is that of
-[`solar_capacity_factor`](@ref). `capacity` is the AC rating online. The fit starts from unscaled irradiance, whatever
-the site table's `ghi_scale` is.
+Fit one factor on the irradiance to the observed generation of a fleet of PV plants.
 
-Pfenninger and Staffell (2016, doi:10.1016/j.energy.2016.08.060, section 3.4) correct for bias by multiplying the
-simulated output by a factor. This fit scales the irradiance instead, so that the correction acts on the weather, as
-the wind correction does, and output stays within the inverter's rating. On the assumption that the bias lies in the
-irradiance, the fitted `ghi_scale` also applies to plants with other orientations and inverter ratios.
+GHI, and DNI and DHI if the weather has them, are multiplied by the factor `ghi_scale` for which the fleet's simulated
+generation equals the observed. The factor can be used for other PV sites, in their site table's column `ghi_scale`.
 
-Returns a named tuple with fields `epsilon` (the observed over the uncorrected simulated generation: a multiplicative
-factor like Pfenninger and Staffell's, estimated here from the fleet's own generation), `ghi_scale` and `series` (as
-in [`fit_wind`](@ref)).
+# Arguments
+- `sites`, `weather`, `observed`, `capacity`: as for [`fit_wind`](@ref), for plants that are all of one PV kind. The
+  capacity is the AC rating. The same rows are left out.
+- `sun_offset`: as for [`solar_capacity_factor`](@ref).
+
+The fit starts from the unscaled irradiance, whatever `ghi_scale` the site table has.
+
+# Returns
+A named tuple with:
+- `epsilon`: the observed over the uncorrected simulated generation;
+- `ghi_scale`: the factor;
+- `series`: as for [`fit_wind`](@ref).
+
+It stops with an error if no factor up to 16 gives the observed generation.
+
+[Pfenninger and Staffell (2016)](https://doi.org/10.1016/j.energy.2016.08.060), section 3.4, multiply the output by a
+factor instead. Scaling the irradiance keeps the output within the inverter's rating.
+
+# Example
+```julia
+using RenewableCF, DataFrames, Dates
+
+t = collect(DateTime(2019, 1, 1):Hour(1):DateTime(2019, 12, 31, 23))
+zenith = sun_position(42.6, -75.9, t; offset = Minute(-30)).zenith
+weather = DataFrame(time = t, ghi = 0.7 .* clearsky_haurwitz.(cosd.(zenith)), temperature = 283.0, wind_speed = 3.0)
+fleet = site_table(DataFrame(name = ["array_1"], kind = ["utility_pv"], latitude = [42.6], longitude = [-75.9],
+                             capacity = [20.0]))
+observed = DataFrame(year = [2019], generation = [33_000.0])    # MWh
+
+fit = fit_pv(fleet, Dict("array_1" => weather), observed; sun_offset = Minute(-30))
+fit.ghi_scale    # 1.026
+```
 """
 function fit_pv(sites, weather::AbstractDict, observed; capacity = nothing, sun_offset::Period = Minute(0))
     f = _fleet((s, w) -> _pv_hours(s, w; sun_offset = sun_offset), sites, weather, observed, capacity, PV_KINDS, 1.0)
@@ -199,17 +262,31 @@ end
 """
     fit_pv_losses(sites, weather, observed; capacity = nothing, sun_offset = Minute(0)) -> NamedTuple
 
-Fit one DC loss (the site table's `losses`, a fraction of DC output) for a fleet of PV plants (all of one kind) to the
-fleet's observed generation: the loss for which the fleet's simulated generation, summed over the fitted rows, equals
-the observed generation, found by bisection in [0, 1). The arguments are as in [`fit_pv`](@ref). Irradiance is taken
-as the weather gives it, without the site table's `ghi_scale` (a warning says so if a site's isn't 1): this fit is for
-weather whose irradiance has been corrected already (for instance by [`correct_ghi`](@ref)), and it puts the
-remaining bias in the plants rather than in the weather. For hour means stamped at the end of the hour, as
-`correct_ghi` takes them, give `sun_offset = Minute(-30)`. The fitted loss replaces each site's own.
+Fit one DC loss to the observed generation of a fleet of PV plants.
 
-Returns a named tuple with fields `epsilon` (the observed over the simulated generation with each site's own `losses`),
-`losses` and `series` (as in [`fit_wind`](@ref), with `uncorrected` the generation with each site's own `losses`).
-Throws if no loss in [0, 1) gives the observed generation.
+Use it after the irradiance itself has been corrected, for instance by [`correct_ghi`](@ref). It
+attributes the remaining bias to the plants, not the weather. Put the fitted loss in the site table's column `losses`.
+
+# Arguments
+As for [`fit_pv`](@ref). With hour means stamped at the end of the hour, as [`correct_ghi`](@ref) takes them, pass
+`sun_offset = Minute(-30)`.
+
+The irradiance is used as the weather gives it. The site table's `ghi_scale` is ignored, with a warning if it isn't 1.
+
+# Returns
+A named tuple with:
+- `epsilon`: the observed over the simulated generation with each plant's own `losses`;
+- `losses`: the fitted loss, a fraction of the DC output;
+- `series`: as for [`fit_wind`](@ref), where `uncorrected` is the generation with each plant's own `losses`.
+
+It stops with an error if the fleet produces less than the observed generation even without losses.
+
+# Example
+With `fleet`, `weather` and `observed` from the example of [`fit_pv`](@ref):
+```julia
+fit = fit_pv_losses(fleet, Dict("array_1" => weather), observed; sun_offset = Minute(-30))
+fit.losses    # 0.109
+```
 """
 function fit_pv_losses(sites, weather::AbstractDict, observed; capacity = nothing, sun_offset::Period = Minute(0))
     _has(sites, :ghi_scale) && any(x -> !ismissing(x) && x != 1, sites.ghi_scale) &&

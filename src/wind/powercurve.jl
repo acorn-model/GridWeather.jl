@@ -3,8 +3,24 @@
 """
     PowerCurve(name, wind_speed, power; rated_kw = NaN, hub_height = NaN)
 
-A turbine's power curve: `power` (fraction of rated power) at increasing `wind_speed` (m/s). Between the points the
-curve is linear; below the first point and above the last it is zero, so the last point is the cut-out speed.
+A turbine's power curve. It is linear between the given points and 0 outside them, so the last point is the highest
+wind speed at which the turbine runs.
+
+# Arguments
+- `name`: a label.
+- `wind_speed`: increasing wind speeds, m/s, at least two.
+- `power`: the output at each speed, as a fraction of the rated power.
+- `rated_kw`, `hub_height`: the rated power in kW and the hub height in m, for information. [`site_table`](@ref) takes
+  the `hub_height` of a turbine that the package ships as its default.
+
+A site table can name only the curves that the package ships ([`turbine_names`](@ref)). Use a curve of your own with
+[`smooth`](@ref) and [`power_fraction`](@ref).
+
+# Example
+```julia
+curve = PowerCurve("my turbine", [3, 5, 7, 9, 11, 13, 25], [0, 0.08, 0.27, 0.58, 0.92, 1, 1])
+power_fraction(curve, 8.0)    # 0.425
+```
 """
 struct PowerCurve
     name::String
@@ -26,15 +42,31 @@ const _TURBINES = Dict{String, PowerCurve}()
 """
     turbine_names() -> Vector{String}
 
-Names of the power curves shipped in `data/turbines` (see its README for their source).
+Names of the power curves that the package ships, which a site table's `turbine` column can use. They are in
+`data/turbines/`, whose README gives their source.
+
+# Example
+```julia
+turbine_names()[1:2]    # ["2020ATB_NREL_Reference_4MW_150", "2020ATB_NREL_Reference_5.5MW_175"]
+```
 """
 turbine_names() = String.(CSV.read(joinpath(TURBINE_DIR, "specs.csv"), DataFrame).name)
 
 """
     turbine_curve(name) -> PowerCurve
 
-A shipped power curve by name (see [`turbine_names`](@ref)), normalized to rated power, with its rated power and hub
-height (`NaN` where the source gives none).
+One of the power curves that the package ships, by its name in [`turbine_names`](@ref).
+
+# Returns
+A [`PowerCurve`](@ref) with its power as a fraction of the rated power. Its fields `rated_kw` and `hub_height` are `NaN`
+where the source gives none.
+
+# Example
+```julia
+curve = turbine_curve("2020ATB_NREL_Reference_5.5MW_175")
+curve.hub_height              # 120.0
+power_fraction(curve, 7.0)    # 0.359
+```
 """
 function turbine_curve(name::AbstractString)
     return get!(_TURBINES, String(name)) do
@@ -65,22 +97,47 @@ function _interp_zero(xs::Vector{Float64}, ys::Vector{Float64}, x::Real)
 end
 
 """
-    power_fraction(curve, wind_speed)
+    power_fraction(curve, wind_speed) -> Float64
 
-The curve's output, as a fraction of rated power, at `wind_speed` (m/s).
+Output of a [`PowerCurve`](@ref) at `wind_speed` (m/s), as a fraction of the rated power. It is 0 outside the curve's
+wind speeds and `NaN` if the wind speed is `NaN`.
+
+# Example
+```julia
+power_fraction(turbine_curve("2020ATB_NREL_Reference_5.5MW_175"), 26.0)    # 0.0
+```
 """
 power_fraction(c::PowerCurve, v::Real) = _interp_zero(c.wind_speed, c.power, v)
 
 """
-    smooth(curve; sigma = v -> 0.6 + 0.2v, block_width = 0.1, wind_speed_range = 15.0, step = 0.1) -> PowerCurve
+    smooth(curve; sigma = v -> 0.6 + 0.2v, block_width = 0.1, wind_speed_range = 15.0, step = 0.1,
+           wind_speeds = nothing) -> PowerCurve
 
-The curve smoothed for a fleet of turbines that see different wind speeds: each point is the curve averaged over a
-normal distribution of wind speeds centered on it, with standard deviation `sigma(v)`. The default, 0.6 + 0.2 v m/s, is
-the one windpowerlib names after Staffell and Pfenninger (2016, doi:10.1016/j.energy.2016.08.068).
+Smooth a turbine's power curve to represent a group of turbines that see different winds in the same hour.
 
-The average is a sum over offsets from `-wind_speed_range` to `wind_speed_range` m/s spaced `block_width` apart, as in
-windpowerlib's `smooth_power_curve`. The smoothed curve is evaluated every `step` m/s from 0 to the cut-out speed plus
-`wind_speed_range`, or at `wind_speeds` if they are given.
+Each point of the new curve is the average of the old one over a normal distribution of wind speeds centered on that
+point. The default standard deviation, 0.6 + 0.2 v m/s, is the one that windpowerlib names after [Staffell and
+Pfenninger (2016)](https://doi.org/10.1016/j.energy.2016.08.068). The average is computed as in windpowerlib's
+`smooth_power_curve`.
+
+# Arguments
+- `curve`: a [`PowerCurve`](@ref).
+- `sigma`: a function that gives the standard deviation (m/s) at a wind speed (m/s).
+- `block_width`, `wind_speed_range`: the average is a sum over offsets from `-wind_speed_range` to `wind_speed_range`,
+  `block_width` apart, in m/s.
+- `step`: spacing in m/s of the new curve's points, from 0 to the last speed of `curve` plus `wind_speed_range`.
+- `wind_speeds`: the new curve's points, in place of those that `step` sets.
+
+# Returns
+A new `PowerCurve`. Its maximum is a little below that of `curve`, and it gives some output at speeds above the point
+where a single turbine stops.
+
+# Example
+```julia
+curve = turbine_curve("2020ATB_NREL_Reference_5.5MW_175")
+group = smooth(curve)
+power_fraction(curve, 11.0), power_fraction(group, 11.0)    # (1.0, 0.862)
+```
 """
 function smooth(c::PowerCurve; sigma = v -> 0.6 + 0.2v, block_width::Real = 0.1, wind_speed_range::Real = 15.0,
                 step::Real = 0.1, wind_speeds = nothing)

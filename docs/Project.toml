@@ -1,0 +1,10 @@
+[deps]
+Documenter = "e30172f5-a6a5-5a46-863b-614d45cd2de4"
+RenewableCF = "835a4650-c2b3-47d5-82c3-4bccdd276ff2"
+
+[sources]
+RenewableCF = {path = ".."}
+
+[compat]
+Documenter = "1"
+julia = "1.12"

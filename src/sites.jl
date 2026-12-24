@@ -1,15 +1,22 @@
 # Site table: one row per plant, with defaults by kind of plant.
 
 """
-Kinds of plant the package models, the values of a site table's `kind` column.
+    KINDS
+
+The kinds of plant that the package models, which are the values a site table's `kind` column can take.
+
+# Example
+```julia
+KINDS    # ("onshore_wind", "offshore_wind", "utility_pv", "distributed_pv")
+```
 """
 const KINDS = ("onshore_wind", "offshore_wind", "utility_pv", "distributed_pv")
 
 const WIND_KINDS = ("onshore_wind", "offshore_wind")
 const PV_KINDS = ("utility_pv", "distributed_pv")
 
-# PVWatts' default losses (Dobos 2014, as in pvlib.pvsystem.pvwatts_losses): soiling 2 %, shading 3 %, snow 0 %,
-# mismatch 2 %, wiring 2 %, connections 0.5 %, light-induced degradation 1.5 %, nameplate 1 %, age 0 %, availability 3 %.
+# PVWatts' default losses (Dobos 2014, as in pvlib.pvsystem.pvwatts_losses): soiling 2%, shading 3%, snow 0%,
+# mismatch 2%, wiring 2%, connections 0.5%, light-induced degradation 1.5%, nameplate 1%, age 0%, availability 3%.
 const PVWATTS_LOSSES = 1 - prod(1 .- [2, 3, 0, 2, 2, 0.5, 1.5, 1, 0, 3] ./ 100)
 
 # Defaults for each kind. A missing column or a missing value in a site table takes these. docs/sites.md gives their
@@ -34,24 +41,55 @@ const CALIBRATION_DEFAULTS = (speed_scale = 1.0, speed_offset = 0.0, ghi_scale =
 """
     site_table(sites) -> DataFrame
 
-Check a table of sites and fill in defaults. `sites` is anything `DataFrame` accepts (for example a `CSV.File`). It
-needs the columns `name` (unique), `kind` (one of [`KINDS`](@ref)), `latitude` and `longitude` (degrees north and
-east). Optional columns, by kind, with their defaults when a column is absent or a value is missing:
+Check a table of plants and fill in the defaults of the columns it lacks.
 
-- wind: `turbine` (a name from [`turbine_names`](@ref): `2020ATB_NREL_Reference_5.5MW_175` onshore,
-  `2020ATB_NREL_Reference_15MW_240` offshore), `hub_height` (m; the turbine's own), `losses` (fraction; 0),
-  `roughness_length` (m; needed only by the profiles that use it).
-- PV: `tracking` (`"single_axis"` for utility PV, `"fixed"` for distributed PV), `tilt` (degrees from horizontal; the
-  tracker axis tilt for single-axis tracking; 0 for utility PV, 20 for distributed PV), `azimuth` (degrees east of
-  north; the axis azimuth for tracking; 180), `max_angle` (tracker rotation limit, degrees; 45), `gcr` (ground
-  coverage ratio; 0.3), `backtrack` (true), `dc_ac_ratio` (1.1), `inverter_efficiency` (0.96), `gamma_pdc`
-  (temperature coefficient of power, 1/°C; -0.0037), `losses` (DC losses, fraction; PVWatts' 0.1408), `albedo`
-  (0.25), `transposition` (`"perez"`, `"haydavies"` or `"isotropic"`).
-- every kind: `speed_scale` and `speed_offset` (wind; 1 and 0) and `ghi_scale` (PV; 1), the calibration terms, which
-  [`fit_wind`](@ref) and [`fit_pv`](@ref) fit and [`calibrate_wind`](@ref) sets from a fitted bias.
+# Arguments
+- `sites`: anything `DataFrame` accepts, such as a `DataFrame` or a `CSV.File`, with one row per plant.
 
-Columns that don't apply to a row's kind are `missing` in that row. Other columns are kept; the fits read `capacity`,
-`online_date` and `retirement_date` (see [`online_capacity`](@ref)).
+These columns are required:
+- `name`: unique in the table;
+- `kind`: one of [`KINDS`](@ref);
+- `latitude`, `longitude`: degrees north and east.
+
+These columns are optional. A missing column or value takes the default:
+
+| Column | Default |
+|:---|:---|
+| `turbine` (wind) | a name from [`turbine_names`](@ref): `2020ATB_NREL_Reference_5.5MW_175` onshore, `2020ATB_NREL_Reference_15MW_240` offshore |
+| `hub_height` (wind), m | the turbine's own; the IEC composite curves have none and need a value |
+| `roughness_length` (wind), m | none; used only by [`LogLaw`](@ref) and [`MoninObukhov`](@ref) |
+| `tracking` (PV) | `"single_axis"` for utility PV, `"fixed"` for distributed PV |
+| `tilt` (PV), degrees | 0 for utility PV, 20 for distributed PV; the tilt of the tracker's axis with tracking |
+| `azimuth` (PV), degrees east of north | 180; the azimuth of the tracker's axis with tracking |
+| `max_angle` (PV), degrees | 45, the tracker's rotation limit |
+| `gcr` (PV) | 0.3, the ground coverage ratio |
+| `backtrack` (PV) | `true` |
+| `dc_ac_ratio` (PV) | 1.1 |
+| `inverter_efficiency` (PV) | 0.96 |
+| `gamma_pdc` (PV), 1/°C | -0.0037, the temperature coefficient of power |
+| `albedo` (PV) | 0.25 |
+| `transposition` (PV) | `"perez"`; also `"haydavies"` and `"isotropic"` |
+| `losses`, fraction | 0 for wind; 0.1408 of the DC output for PV |
+| `speed_scale` and `speed_offset`, m/s (wind) | 1 and 0, the calibration ([`fit_wind`](@ref), [`calibrate_wind`](@ref)) |
+| `ghi_scale` (PV) | 1, the calibration ([`fit_pv`](@ref)) |
+
+# Returns
+A new `DataFrame` with every column above. Columns that don't apply to a plant's kind are `missing` in its row, except
+the calibration columns. Other columns are kept. The fits read three of them: `capacity`, `online_date` and
+`retirement_date` ([`online_capacity`](@ref)).
+
+It stops with an error if a required column is missing, a name repeats, or a value of `kind`, `latitude`,
+`hub_height`, `tracking`, `transposition`, `gcr` or `losses` is not allowed.
+
+# Example
+```julia
+using RenewableCF, DataFrames
+
+sites = site_table(DataFrame(name = ["ridge", "field"], kind = ["onshore_wind", "utility_pv"],
+                             latitude = [42.5, 42.6], longitude = [-76.0, -76.2]))
+sites.hub_height[1]    # 120.0
+sites.tracking[2]      # "single_axis"
+```
 """
 function site_table(sites)
     df = DataFrame(sites; copycols = true)

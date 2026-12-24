@@ -1,23 +1,39 @@
 # Wind speed at hub height from wind speed at a reference height.
 
 """
-How to get wind speed at hub height from a weather table's wind speed. See [`AtHubHeight`](@ref),
-[`PowerLaw`](@ref), [`TwoHeightPowerLaw`](@ref), [`LogLaw`](@ref) and [`MoninObukhov`](@ref).
+    WindProfile
+
+The ways to get the wind speed at hub height from the wind speed in a weather table. The keyword `profile` of
+[`capacity_factors`](@ref) takes one of [`AtHubHeight`](@ref), [`PowerLaw`](@ref), [`TwoHeightPowerLaw`](@ref),
+[`LogLaw`](@ref) and [`MoninObukhov`](@ref).
 """
 abstract type WindProfile end
 
 """
     AtHubHeight()
 
-The weather table's `wind_speed` is already at hub height (for example a dataset's 100 m wind for turbines with 100 m
-hubs), and is used as given.
+Use the weather table's `wind_speed` as the wind speed at hub height, whatever `wind_height` and the hub height are. An
+example is a dataset's 100 m wind for turbines with 100 m hubs.
+
+# Example
+```julia
+hub_speed(AtHubHeight(), 8.0, 100, 100)    # 8.0
+```
 """
 struct AtHubHeight <: WindProfile end
 
 """
-    PowerLaw(alpha = 1/7)
+    PowerLaw()
+    PowerLaw(alpha)
 
-u(z) = u_r (z / z_r)^alpha, with one exponent for every hour (windpowerlib's `hellman`).
+A power law with the same exponent in every hour, 1/7 unless you give `alpha`: `u(z) = u_r (z / z_r)^alpha`, where `u_r` is the wind speed at the
+weather table's height `z_r` (windpowerlib's `hellman`).
+
+# Example
+```julia
+hub_speed(PowerLaw(), 5.0, 10, 120)       # 7.13
+hub_speed(PowerLaw(0.2), 5.0, 10, 120)    # 8.22
+```
 """
 struct PowerLaw <: WindProfile
     alpha::Float64
@@ -27,10 +43,19 @@ PowerLaw() = PowerLaw(1 / 7)
 """
     TwoHeightPowerLaw(; alpha_min = 0.0, alpha_max = 0.6, min_speed = 0.5)
 
-A power law whose exponent is fitted each hour to the weather table's two wind speeds, `wind_speed` at the
-reference height and `wind_speed_upper` at the upper height: alpha = ln(u_upper / u) / ln(z_upper / z). The exponent
-is clamped to [`alpha_min`, `alpha_max`], and hours in which either wind speed is below `min_speed` m/s use 1/7.
-These bounds are this package's choices, not values from the literature.
+A power law whose exponent is fitted in each hour to the wind speeds at two heights, `alpha = ln(u_upper / u) /
+ln(z_upper / z)`. The weather table needs `wind_speed_upper`, and [`capacity_factors`](@ref) needs `upper_height`.
+
+# Arguments
+- `alpha_min`, `alpha_max`: the exponent is kept between these.
+- `min_speed`: hours in which either wind speed is below this (m/s) use an exponent of 1/7.
+
+The three defaults are this package's choices and don't come from the literature.
+
+# Example
+```julia
+hub_speed(TwoHeightPowerLaw(), 6.0, 50, 120; u_upper = 7.0, z_upper = 100)    # 7.29
+```
 """
 Base.@kwdef struct TwoHeightPowerLaw <: WindProfile
     alpha_min::Float64 = 0.0
@@ -41,30 +66,55 @@ end
 """
     LogLaw()
 
-The neutral logarithmic profile, u(z) = u_r ln(z / z0) / ln(z_r / z0), with the site's `roughness_length` z0
-(windpowerlib's `logarithmic_profile` with no obstacle height).
+The logarithmic profile for neutral air, `u(z) = u_r ln(z / z0) / ln(z_r / z0)`, where `u_r` is the wind speed at the
+weather table's height `z_r` and `z0` is the roughness length (windpowerlib's `logarithmic_profile` without obstacles).
+
+The roughness length (m) comes from the weather table's column `roughness_length` if it has one, and otherwise from the
+site table's.
+
+# Example
+```julia
+hub_speed(LogLaw(), 5.0, 10, 120; z0 = 0.1)    # 7.7
+```
 """
 struct LogLaw <: WindProfile end
 
 """
     MoninObukhov()
 
-The logarithmic profile corrected for stability by Monin–Obukhov similarity theory:
+The logarithmic profile corrected for the air's stability, by Monin–Obukhov similarity theory:
 
-    u(z) / u(z_r) = [ln(z / z0) - ψm(z / L) + ψm(z0 / L)] / [ln(z_r / z0) - ψm(z_r / L) + ψm(z0 / L)],
+    u(z) / u(z_r) = [ln(z / z0) - ψm(z / L) + ψm(z0 / L)] / [ln(z_r / z0) - ψm(z_r / L) + ψm(z0 / L)]
 
-with the site's `roughness_length` z0 and the weather table's `obukhov_length` L (m; `Inf` for neutral). ψm is
-Paulson's (1970, doi:10.1175/1520-0450(1970)009<0857:TMROWS>2.0.CO;2) for unstable air (L < 0) and Beljaars and
-Holtslag's (1991, doi:10.1175/1520-0450(1991)030<0327:FPOLSF>2.0.CO;2) for stable air. Similarity theory holds in the
-surface layer, which can be shallower than a hub at night, so this profile can be biased in stable hours.
+The weather table gives the Obukhov length `L` in its column `obukhov_length` (m; `Inf` in neutral air). The roughness
+length `z0` (m) comes from the weather table or the site table, as for [`LogLaw`](@ref). [`psi_m`](@ref) is ψm: that of
+[Paulson (1970)](https://doi.org/10.1175/1520-0450%281970%29009%3C0857:TMROWS%3E2.0.CO;2) for unstable air (L < 0), and
+that of [Beljaars and Holtslag (1991)](https://doi.org/10.1175/1520-0450%281991%29030%3C0327:FPOLSF%3E2.0.CO;2) for
+stable air.
+
+Similarity theory holds in the surface layer. At night, that layer can be shallower than the hub height, so this profile
+can be biased in stable hours.
+
+# Example
+```julia
+hub_speed(MoninObukhov(), 5.0, 10, 120; z0 = 0.1, L = 200.0)    # 10.1
+```
 """
 struct MoninObukhov <: WindProfile end
 
 """
-    psi_m(zeta)
+    psi_m(zeta) -> Float64
 
-Integrated stability function for momentum at zeta = z / L: Paulson (1970) for zeta < 0, Beljaars and Holtslag
-(1991; a = 1, b = 0.667, c = 5, d = 0.35) for zeta >= 0.
+The stability function of [`MoninObukhov`](@ref) for momentum, integrated over height, at zeta = z / L (height over
+Obukhov length). It is Paulson's (1970) for zeta < 0, and Beljaars and Holtslag's (1991; a = 1, b = 0.667, c = 5,
+d = 0.35) for zeta >= 0.
+
+# Example
+```julia
+psi_m(0.0)     # 0 in neutral air
+psi_m(0.5)     # -2.31, stable
+psi_m(-0.5)    # 0.79, unstable
+```
 """
 function psi_m(ζ::Real)
     if ζ < 0
@@ -78,10 +128,25 @@ function psi_m(ζ::Real)
 end
 
 """
-    hub_speed(profile, u, z_ref, z_hub; kwargs...)
+    hub_speed(profile, u, z_ref, z_hub; u_upper, z_upper, z0, L) -> Float64
 
-Wind speed at `z_hub` (m) from `u` (m/s) at `z_ref` (m) for one hour. Keywords, as each profile needs them:
-`u_upper` and `z_upper` (two heights), `z0` (roughness length, m), `L` (Obukhov length, m).
+Wind speed at hub height for one hour.
+
+# Arguments
+- `profile`: a [`WindProfile`](@ref).
+- `u`: wind speed (m/s) at the height `z_ref` (m).
+- `z_hub`: hub height (m).
+- `u_upper`, `z_upper`: a second wind speed (m/s) and its height (m), for [`TwoHeightPowerLaw`](@ref).
+- `z0`: roughness length (m), for [`LogLaw`](@ref) and [`MoninObukhov`](@ref).
+- `L`: Obukhov length (m), for [`MoninObukhov`](@ref).
+
+A profile ignores the keywords that it doesn't need.
+
+# Example
+```julia
+hub_speed(PowerLaw(), 5.0, 10, 120)                               # 7.13
+hub_speed.(Ref(LogLaw()), [5.0, 6.0], 10, 120; z0 = 0.1)          # [7.7, 9.24]
+```
 """
 hub_speed(::AtHubHeight, u, z_ref, z_hub; kw...) = u
 hub_speed(p::PowerLaw, u, z_ref, z_hub; kw...) = u * (z_hub / z_ref)^p.alpha
