@@ -5,7 +5,7 @@
 | File | Contents |
 |:---|:---|
 | `src/sites.jl` | site table and defaults |
-| `src/grid.jl` | distances; nearest grid cells on regular and curvilinear grids |
+| `src/grid.jl` | distances; grid cells nearest to sites and lines on regular and curvilinear grids |
 | `src/wind/powercurve.jl` | power curves, the shipped turbines, smoothing |
 | `src/wind/profile.jl` | wind speed at hub height |
 | `src/wind/density.jl` | air density at hub height and its correction |
@@ -16,8 +16,9 @@
 | `src/solar/solar.jl` | the sun's position; a PV plant's capacity factors |
 | `src/solar/clearsky.jl` | clear-sky GHI; mapping of the clear-sky index onto ground measurements |
 | `src/capacity_factors.jl` | capacity factors of every site in a site table |
+| `src/lines.jl` | conductors; ratings of lines and interfaces |
 | `src/calibration.jl` | capacity online; fits to observed generation |
-| `src/sienna.jl` | ACORN's file format |
+| `src/sienna.jl` | ACORN's files: series, grid tables, ratings |
 
 `_wind_hours` and `_pv_hours` compute the steps that don't depend on the calibration once for every hour. A fit then
 repeats only the remaining steps (`_wind_cf`, `_pv_cf`) for each trial value.
@@ -46,6 +47,18 @@ The reference results are in `test/reference/`. To write them again, run these c
 uv run python -I write_wind_reference.py ../../data/turbines/2020ATB_NREL_Reference_5.5MW_175.csv ../reference
 uv run python -I write_solar_reference.py ../reference
 ```
+
+## Check of the line ratings
+
+The line ratings were first written in Python, in ACORN. On 24 December 2026, the two versions were compared for the 38
+lines and 16 interfaces of ACORN's example network, with made-up hourly weather for one year on the grid of a WRF
+simulation (12 km):
+
+- Both picked the same three grid cells for every line.
+- The largest difference between the hourly ratios was 6e-16.
+
+A separate test compares 700 ratings, in random weather, with the Python code's (`test/reference/line_ratings.csv`).
+`test/parity/write_ratings_reference.py` writes them from a copy of ACORN 1.7.0.
 
 ## Automatic checks
 

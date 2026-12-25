@@ -1,7 +1,7 @@
-# Choices in the wind and PV models
+# Choices in the models
 
-This note gives the reasons for choices that [Wind and PV models](../methods.md) and [Site table](../sites.md) only
-state.
+This note gives the reasons for choices that [Wind and PV models](../methods.md), [Site table](../sites.md) and [Line
+ratings](../line_ratings.md) only state.
 
 ## No code to read datasets
 
@@ -35,3 +35,22 @@ The code that reads a dataset belongs with the study that uses it. The package h
 - Horizontal single-axis trackers with a north-south axis for utility PV, and a fixed tilt of 20° facing south for
   distributed PV, are this package's choices.
 - Backtracking assumes flat ground.
+
+## Line ratings
+
+The method comes from the MATLAB code of [ny-clcpa2050](https://github.com/AndersonEnergyLab-Cornell/ny-clcpa2050)
+(`dynamicrating.m` and `processclimatefactor.m`). The main differences are:
+
+- Each line takes the weather of its own nearest cells. In the MATLAB code, every line takes the weather of the same
+  three cells.
+- The distance from a cell is to the line between its two ends, not to the infinite line through them.
+- The air's conductivity at 300 K is 0.0263 W/(m K). The MATLAB table has 0.0363, which doesn't fit between its values
+  at 250 K (0.0223) and 350 K (0.0300).
+- The term 0.3 is part of the Nusselt number, as in Churchill and Bernstein's equation. The MATLAB code adds 0.3 to the
+  heat transfer coefficient.
+- 0 °C is 273.15 K, not 273.1 K.
+- If the sun gives a line more heat than it can lose at 75 °C, its rating is 0. The MATLAB code gives a complex number.
+- A bundle of N conductors carries N times the current of one. The MATLAB code divides the resistance by N, which gives
+  √N times the current. This changes the weights of the lines in an interface, but not the ratio of a single line.
+- The wind speed is used in m/s both for the hourly rating and for the rating in standard weather. The MATLAB code
+  divides it by 3.6066 in the hourly rating only.

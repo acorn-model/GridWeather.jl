@@ -14,5 +14,6 @@ const REFERENCE = joinpath(@__DIR__, "reference")
     include("test_solar.jl")
     include("test_clearsky.jl")
     include("test_capacity_factors.jl")
+    include("test_lines.jl")
     include("test_calibration.jl")
 end

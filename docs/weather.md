@@ -35,6 +35,8 @@ A weather table is a `DataFrame`, or another table with named columns. It has on
 
 Other columns are ignored. All the tables that go into one call of `capacity_factors` must have the same time stamps.
 
+[Line ratings](line_ratings.md) need `time`, `temperature`, `ghi` and `wind_speed`, with the wind near the ground.
+
 The PV model uses `wind_speed` as it is, to cool the modules. If your wind plants take a 100 m wind, make separate
 tables for the PV plants, with the wind near the ground.
 
@@ -115,7 +117,8 @@ weather = Dict(s.name => cell_weather(ds, cells[i, 1]) for (i, s) in enumerate(e
 one table. If you have many sites, read each cell once.
 
 If the dataset has one file per month or per variable, read the cell from each file and join the pieces (`vcat` for
-months, one column per variable otherwise).
+months, one column per variable otherwise). Check where a year's first hour is: in files that run from 01:00 to 00:00,
+it is in the last file of the year before.
 
 Common conversions:
 

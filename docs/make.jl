@@ -57,7 +57,7 @@ end
 # Each page of the site and the file in the repository it comes from
 const COPIED = ["index.md" => "README.md",
                 [f => joinpath("docs", f) for f in ("weather.md", "sites.md", "capacity_factors.md", "calibration.md",
-                                                    "methods.md")]...,
+                                                    "methods.md", "line_ratings.md")]...,
                 ["design/$f" => joinpath("docs", "design", f) for f in ("models.md", "calibration.md", "code.md")]...]
 
 # The tutorial's page, which write_tutorial makes, with the files whose links lead to it
@@ -137,7 +137,7 @@ const API_GROUPS = [
     "Sites and grid cells" => [
         "site_table" => "check a table of plants and fill in the defaults",
         "KINDS" => "the kinds of plant",
-        "nearest_cells" => "find the grid cells nearest to each site",
+        "nearest_cells" => "find the grid cells nearest to each site or line",
         "haversine_km" => "distance between two points",
     ],
     "Capacity factors" => [
@@ -145,9 +145,18 @@ const API_GROUPS = [
         "wind_capacity_factor" => "compute one wind plant",
         "solar_capacity_factor" => "compute one PV plant",
     ],
+    "Line ratings" => [
+        "line_ratios" => "compute the hourly ratings of lines, as ratios to their ratings in standard weather",
+        "interface_ratios" => "combine lines into interfaces",
+        "line_rating" => "compute the rating of one line in MVA",
+        "conductor_table" => "read a table of conductors",
+        "Conductor" => "the conductors of a line",
+    ],
     "Files for ACORN" => [
         "write_sienna_series" => "write a weather year as a file that ACORN reads",
         "standard_hours" => "list the 8,760 hours of a year without 29 February",
+        "acorn_grid" => "read the lines and interfaces of an ACORN run",
+        "write_acorn_ratings" => "write a weather year of line and interface ratings",
     ],
     "Calibration to generation" => [
         "fit_wind" => "fit a correction of the wind speed to a fleet's generation",
@@ -217,7 +226,8 @@ CurrentModule = GridWeather
 
 Most work needs four functions: [`site_table`](@ref), [`nearest_cells`](@ref), [`capacity_factors`](@ref) and, for
 ACORN, [`write_sienna_series`](@ref). [`fit_wind`](@ref), [`calibrate_wind`](@ref) and [`fit_pv`](@ref) correct the
-weather with observed generation, and [`fit_kc_mapping`](@ref) and [`correct_ghi`](@ref) with ground measurements. Most
+weather with observed generation, and [`fit_kc_mapping`](@ref) and [`correct_ghi`](@ref) with ground measurements. For
+overhead lines, [`line_ratios`](@ref) computes ratings, and [`write_acorn_ratings`](@ref) writes ACORN's files. Most
 other functions are steps of these.
 
 ## Functions by task
@@ -255,7 +265,8 @@ makedocs(;
                             "Site table" => "sites.md",
                             "Capacity factors" => "capacity_factors.md",
                             "Calibration" => "calibration.md",
-                            "Wind and PV models" => "methods.md"],
+                            "Wind and PV models" => "methods.md",
+                            "Line ratings" => "line_ratings.md"],
            "API reference" => "api.md",
            "Design notes" => ["Models" => "design/models.md",
                               "Calibration" => "design/calibration.md",
