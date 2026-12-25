@@ -22,10 +22,11 @@ dataset](docs/weather.md) shows how to make the tables from NetCDF files.
 |:---|:---|:---|
 | Input | sites | each plant's name, kind, latitude and longitude; optionally its turbine, hub height, tracking, tilt and losses |
 | Input | weather, one table per site | hourly time stamps in UTC, with wind speed, air temperature and surface pressure for wind; global horizontal irradiance (GHI), air temperature and wind speed for PV |
-| Input, for line ratings | lines | each line's name, voltage and the coordinates of its ends, with weather tables as above |
+| Input, for line ratings | lines | each line's name and voltage, with its hourly air temperature and GHI; the coordinates of its ends, to find the nearest grid cell |
+| Input, for ACORN's limits | temperatures | hourly air temperature in each of New York's zones |
 | Input, optional | observed generation | hourly, monthly or annual generation of existing plants, to calibrate to |
 | Output | capacity factors | a time column and one column per site |
-| Output | line ratings | hourly ratings of overhead lines and groups of lines, as ratios to their ratings in standard weather |
+| Output | line ratings | hourly ratings of overhead lines, as ratios to their ratings in the conditions that their limits assume; hourly limits of groups of lines, as ratios to the limits in use |
 | Output, optional | a CSV file for [ACORN](https://github.com/acorn-model/ACORN.jl) | the 8,760 hours of one weather year |
 
 There are four kinds of plant: onshore wind, offshore wind, utility PV and distributed PV.
@@ -96,8 +97,8 @@ write_sienna_series("wind_2019.csv", cf, 2019; sites = ["ridge"])
 
 [ACORN](https://github.com/acorn-model/ACORN.jl) is a model of New York's power grid that simulates its least-cost
 operation hour by hour. It takes wind and solar capacity factors as inputs, and optionally hourly line ratings. The
-package works without it: `cf` is an ordinary table, and only `write_sienna_series`, `acorn_grid` and
-`write_acorn_ratings` use ACORN's files.
+package works without it: `cf` is an ordinary table, and only `write_sienna_series` and `write_acorn_ratings` use
+ACORN's files.
 
 ## Documentation
 
@@ -110,7 +111,7 @@ The [documentation site](https://acorn-model.github.io/GridWeather.jl/) holds th
 - [Capacity factors](docs/capacity_factors.md): the options, the wind profiles, your own power curve and ACORN's files.
 - [Calibration](docs/calibration.md): fitting the corrections to observed generation or to ground measurements.
 - [Wind and PV models](docs/methods.md): the steps of each model.
-- [Line ratings](docs/line_ratings.md): the ratings of overhead lines, from the weather to ACORN's files.
+- [Line ratings](docs/line_ratings.md): the ratings of overhead lines, and hourly limits for ACORN.
 - Design notes, in `docs/design/`: the reasons for choices in the [models](docs/design/models.md) and the
   [calibration](docs/design/calibration.md), and the [code and its checks](docs/design/code.md).
 
@@ -125,9 +126,10 @@ julia --project=. -e 'using Pkg; Pkg.test()'
 
 The power curves in `data/turbines/` come from NREL's turbine-models repository ([Duffy
 2020](https://doi.org/10.11578/dc.20210112.1)). The conductors in `data/conductors/` come from
-[ny-clcpa2050](https://github.com/AndersonEnergyLab-Cornell/ny-clcpa2050). The package holds no weather or generation
-data.
+[ny-clcpa2050](https://github.com/AndersonEnergyLab-Cornell/ny-clcpa2050). The thermal limits in `data/new_york/` come
+from NYISO. The package holds no weather or generation data.
 
 GridWeather.jl is released under the MIT license (`LICENSE`). The PV functions follow pvlib's code closely, and the
-smoothing of the power curves and two of the wind profiles follow windpowerlib's. The line ratings follow
-ny-clcpa2050's. Their licenses and that of turbine-models are in `licenses/`.
+smoothing of the power curves and two of the wind profiles follow windpowerlib's. The line ratings follow [Bartos et al.
+(2016)](https://doi.org/10.1088/1748-9326/11/11/114008) and ny-clcpa2050's code. The licenses of pvlib, windpowerlib,
+ny-clcpa2050 and turbine-models are in `licenses/`.

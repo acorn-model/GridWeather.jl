@@ -18,7 +18,7 @@
 | `src/capacity_factors.jl` | capacity factors of every site in a site table |
 | `src/lines.jl` | conductors; ratings of lines and interfaces |
 | `src/calibration.jl` | capacity online; fits to observed generation |
-| `src/sienna.jl` | ACORN's files: series, grid tables, ratings |
+| `src/sienna.jl` | ACORN's files: series and hourly interface limits |
 
 `_wind_hours` and `_pv_hours` compute the steps that don't depend on the calibration once for every hour. A fit then
 repeats only the remaining steps (`_wind_cf`, `_pv_cf`) for each trial value.
@@ -50,15 +50,14 @@ uv run python -I write_solar_reference.py ../reference
 
 ## Check of the line ratings
 
-The line ratings were first written in Python, in ACORN. On 24 December 2026, the two versions were compared for the 38
-lines and 16 interfaces of ACORN's example network, with made-up hourly weather for one year on the grid of a WRF
-simulation (12 km):
+`test/reference/line_ratings.csv` holds 700 ratings in random weather, computed by the Python code of ACORN 1.7.0, and a
+test compares the package with them. `test/parity/write_ratings_reference.py` writes the file from a copy of ACORN
+1.7.0.
 
-- Both picked the same three grid cells for every line.
-- The largest difference between the hourly ratios was 6e-16.
-
-A separate test compares 700 ratings, in random weather, with the Python code's (`test/reference/line_ratings.csv`).
-`test/parity/write_ratings_reference.py` writes them from a copy of ACORN 1.7.0.
+Another test compares the model, with the package's 345 kV conductor at 115 °C, with the factors that New York's
+transmission owners publish for a 1431 kcmil conductor with a steel core, in their [2020
+report](https://www.nyiso.com/documents/20142/1402024/NYTO-2019-Tie-Line-Report-V01-2020-January-9.pdf/7029e9e9-3f76-5355-5646-8b1f18699750)
+(pages 24 and 25). From -40 to 40 °C, the model is within 1 percentage point of them.
 
 ## Automatic checks
 

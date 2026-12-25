@@ -26,7 +26,9 @@ export projected_solar_zenith_angle, tracker_surface, singleaxis
 export faiman, pvwatts_dc, pvwatts_inverter
 export sun_position, solar_capacity_factor, pv_output
 export capacity_factors, standard_hours, write_sienna_series
-export Conductor, conductor_table, line_rating, line_ratios, interface_ratios, acorn_grid, write_acorn_ratings
+export Conductor, conductor_table, RatingConditions, NEW_YORK_CONDITIONS
+export line_rating, line_ratios, interface_ratios
+export new_york_interfaces, acorn_interface_ratios, write_acorn_ratings
 export online_capacity, fit_wind, calibrate_wind, fit_pv, fit_pv_losses
 export clearsky_haurwitz, hour_means, kc_table, KcMapping, fit_kc_mapping, apply_kc_mapping, correct_ghi,
        kc_mapping_table
