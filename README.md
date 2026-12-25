@@ -9,6 +9,9 @@ GridWeather.jl computes the hourly output of wind and solar photovoltaic (PV) pl
 for energy modelers who need wind and solar series for a list of sites from a climate model, a reanalysis or another
 gridded dataset. The output is each plant's capacity factor: its output as a fraction of its rated capacity.
 
+The package also computes hourly ratings of overhead transmission lines: the power that each can carry without
+overheating.
+
 The package reads no dataset itself. You give it a table of hourly weather for each site, with set column names and
 units, so the weather can come from any dataset that has hourly wind speed or solar irradiance. [Weather from a gridded
 dataset](docs/weather.md) shows how to make the tables from NetCDF files.
@@ -19,8 +22,10 @@ dataset](docs/weather.md) shows how to make the tables from NetCDF files.
 |:---|:---|:---|
 | Input | sites | each plant's name, kind, latitude and longitude; optionally its turbine, hub height, tracking, tilt and losses |
 | Input | weather, one table per site | hourly time stamps in UTC, with wind speed, air temperature and surface pressure for wind; global horizontal irradiance (GHI), air temperature and wind speed for PV |
+| Input, for line ratings | lines | each line's name, voltage and the coordinates of its ends, with weather tables as above |
 | Input, optional | observed generation | hourly, monthly or annual generation of existing plants, to calibrate to |
 | Output | capacity factors | a time column and one column per site |
+| Output | line ratings | hourly ratings of overhead lines and groups of lines, as ratios to their ratings in standard weather |
 | Output, optional | a CSV file for [ACORN](https://github.com/acorn-model/ACORN.jl) | the 8,760 hours of one weather year |
 
 There are four kinds of plant: onshore wind, offshore wind, utility PV and distributed PV.
@@ -47,8 +52,8 @@ dataset and one region.
 ## What it leaves out
 
 - Wakes, icing, snow and outages. Each plant has one constant loss fraction, which has to include them.
-- Weather finer than the dataset's grid. A site gets the weather of the cell you pick for it.
-- Curtailment and the limits of the power grid.
+- Weather finer than the dataset's grid. A site or a line gets the weather of the cells you pick for it.
+- Curtailment and the flows of power on the grid.
 
 ## Installation
 
@@ -90,8 +95,9 @@ write_sienna_series("wind_2019.csv", cf, 2019; sites = ["ridge"])
 ## With ACORN and other models
 
 [ACORN](https://github.com/acorn-model/ACORN.jl) is a model of New York's power grid that simulates its least-cost
-operation hour by hour. It takes wind and solar capacity factors as inputs. The package works without it: `cf` is an
-ordinary table, and only `write_sienna_series` uses ACORN's file format.
+operation hour by hour. It takes wind and solar capacity factors as inputs, and optionally hourly line ratings. The
+package works without it: `cf` is an ordinary table, and only `write_sienna_series`, `acorn_grid` and
+`write_acorn_ratings` use ACORN's files.
 
 ## Documentation
 
@@ -104,6 +110,7 @@ The [documentation site](https://acorn-model.github.io/GridWeather.jl/) holds th
 - [Capacity factors](docs/capacity_factors.md): the options, the wind profiles, your own power curve and ACORN's files.
 - [Calibration](docs/calibration.md): fitting the corrections to observed generation or to ground measurements.
 - [Wind and PV models](docs/methods.md): the steps of each model.
+- [Line ratings](docs/line_ratings.md): the ratings of overhead lines, from the weather to ACORN's files.
 - Design notes, in `docs/design/`: the reasons for choices in the [models](docs/design/models.md) and the
   [calibration](docs/design/calibration.md), and the [code and its checks](docs/design/code.md).
 
@@ -117,8 +124,10 @@ julia --project=. -e 'using Pkg; Pkg.test()'
 ## Sources and license
 
 The power curves in `data/turbines/` come from NREL's turbine-models repository ([Duffy
-2020](https://doi.org/10.11578/dc.20210112.1)). The package holds no weather or generation data.
+2020](https://doi.org/10.11578/dc.20210112.1)). The conductors in `data/conductors/` come from
+[ny-clcpa2050](https://github.com/AndersonEnergyLab-Cornell/ny-clcpa2050). The package holds no weather or generation
+data.
 
 GridWeather.jl is released under the MIT license (`LICENSE`). The PV functions follow pvlib's code closely, and the
-smoothing of the power curves and two of the wind profiles follow windpowerlib's. Their licenses and that of
-turbine-models are in `licenses/`.
+smoothing of the power curves and two of the wind profiles follow windpowerlib's. The line ratings follow
+ny-clcpa2050's. Their licenses and that of turbine-models are in `licenses/`.

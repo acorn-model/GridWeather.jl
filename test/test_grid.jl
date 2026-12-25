@@ -17,4 +17,22 @@
     @test c2[1, 1] == cells[1, 1]
     @test size(c2) == (1, 4)
     @test length(unique(c2)) == 4
+
+    # a line from 75 to 74 °W at 42 °N: cells beside it count, and one beyond its end doesn't
+    LAT = [42.0 42.05 41.95; 42.1 43.0 42.0]
+    LON = [-72.0 -74.5 -74.4; -74.6 -74.5 -73.0]
+    line = ([42.0], [-75.0], [42.0], [-74.0])
+    cells, dist = nearest_cells(LAT, LON, line...; k = 3)
+    @test Set(cells) == Set(CartesianIndex.([(1, 2), (1, 3), (2, 1)]))
+    @test isapprox(dist[1, 1], 0.05 * 111.19; atol = 0.01)
+    c360, d360 = nearest_cells(LAT, LON .+ 360, line...; k = 3)
+    @test c360 == cells && d360 ≈ dist
+    # a line of no length is a point, and its distances are close to the great circle's
+    point = nearest_cells(LAT, LON, [42.2], [-74.4], [42.2], [-74.4]; k = 6)
+    great_circle = nearest_cells(LAT, LON, [42.2], [-74.4]; k = 6)
+    @test point[1] == great_circle[1] && isapprox(point[2], great_circle[2]; rtol = 0.01)
+    # a regular grid takes lines too
+    cells, _ = nearest_cells(lat, lon, line...; k = 3)    # the grid's three points on the line
+    @test all(c -> lat[c[1]] == 42 && -75 <= lon[c[2]] <= -74, cells)
+    @test_throws DimensionMismatch nearest_cells(LAT, LON, [42.0], [-75.0], [42.0, 43.0], [-74.0])
 end

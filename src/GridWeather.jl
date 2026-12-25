@@ -1,11 +1,12 @@
 """
     GridWeather
 
-Hourly capacity factors of wind and solar PV plants from gridded weather data.
+Hourly capacity factors of wind and solar PV plants, and ratings of overhead lines, from gridded weather data.
 
 The package reads no dataset itself. It takes a table of sites ([`site_table`](@ref)) and, for each site, a table of
 hourly weather with set column names and units (docs/weather.md). [`nearest_cells`](@ref) finds each site's grid cell in
-a dataset, and [`capacity_factors`](@ref) computes the output.
+a dataset, and [`capacity_factors`](@ref) computes the output. [`line_ratios`](@ref) does the same for the ratings of
+overhead lines.
 """
 module GridWeather
 
@@ -25,6 +26,7 @@ export projected_solar_zenith_angle, tracker_surface, singleaxis
 export faiman, pvwatts_dc, pvwatts_inverter
 export sun_position, solar_capacity_factor, pv_output
 export capacity_factors, standard_hours, write_sienna_series
+export Conductor, conductor_table, line_rating, line_ratios, interface_ratios, acorn_grid, write_acorn_ratings
 export online_capacity, fit_wind, calibrate_wind, fit_pv, fit_pv_losses
 export clearsky_haurwitz, hour_means, kc_table, KcMapping, fit_kc_mapping, apply_kc_mapping, correct_ghi,
        kc_mapping_table
@@ -41,6 +43,7 @@ include("solar/pvsystem.jl")
 include("solar/solar.jl")
 include("solar/clearsky.jl")
 include("capacity_factors.jl")
+include("lines.jl")
 include("calibration.jl")
 include("sienna.jl")
 
