@@ -1,0 +1,16 @@
+interface,name,crosses,thermal_mw,conductor_c,limiting_line
+IF_1,Dysinger East,overhead,2075,125,Niagara - Dysinger 345 kV
+IF_2,West Central,overhead,,,
+IF_3,Volney East,overhead,5700,125,Fraser - Coopers Corners 345 kV
+IF_4,Moses South,overhead,3700,125,Higley - Browns Falls 115 kV
+IF_5,Central East,overhead,3900,95,New Scotland - POWI (Q1646) 345 kV
+IF_6,Marcy South,overhead,,,
+IF_7,Capital-Hudson Valley,overhead,,,
+IF_8,UPNY-ConEd,overhead,10100,95,East Fishkill - Wood A 345 kV
+IF_9,Millwood South,overhead,,,
+IF_10,Dunwoodie South,cable,,,
+IF_11,Westchester-Long Island,cable,,,
+IF_12,Central East and Marcy South,overhead,,,
+IF_13,New York City-Long Island,cable,,,
+IF_15,ConEd-LIPA,cable,,,
+IF_16,UPNY-SENY,overhead,7750,125,Dolson Avenue - Rock Tavern 345 kV

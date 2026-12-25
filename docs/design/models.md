@@ -38,19 +38,31 @@ The code that reads a dataset belongs with the study that uses it. The package h
 
 ## Line ratings
 
-The method comes from the MATLAB code of [ny-clcpa2050](https://github.com/AndersonEnergyLab-Cornell/ny-clcpa2050)
-(`dynamicrating.m` and `processclimatefactor.m`). The main differences are:
+The heat balance comes from [Bartos et al. (2016)](https://doi.org/10.1088/1748-9326/11/11/114008), who derive it in
+section 1.1.1 of their supplement. They keep the wind constant, because their climate data are too coarse for the wind
+along a line and because they don't expect climate change to alter it much. The package does the same, for the first
+reason.
 
-- Each line takes the weather of its own nearest cells. In the MATLAB code, every line takes the weather of the same
+The conductors and the way to use the model for each hour come from the MATLAB code of
+[ny-clcpa2050](https://github.com/AndersonEnergyLab-Cornell/ny-clcpa2050) (`dynamicrating.m` and
+`processclimatefactor.m`). The main differences from that code are:
+
+- The wind is constant. The MATLAB code uses hourly wind.
+- The ratios are relative to the conditions that the limits assume, which the user sets. The MATLAB code always uses air
+  at 25 °C and conductors at 75 °C.
+- ACORN's interface limits change with the temperature of the zones, and by default only if heat would set them. The
+  MATLAB code computes ratings for the lines of the simplified network, and scales every interface by them.
+- `nearest_cells` finds the cells nearest to each line. In the MATLAB code, every line takes the weather of the same
   three cells.
 - The distance from a cell is to the line between its two ends, not to the infinite line through them.
-- The air's conductivity at 300 K is 0.0263 W/(m K). The MATLAB table has 0.0363, which doesn't fit between its values
-  at 250 K (0.0223) and 350 K (0.0300).
-- The term 0.3 is part of the Nusselt number, as in Churchill and Bernstein's equation. The MATLAB code adds 0.3 to the
-  heat transfer coefficient.
+- The air's conductivity at 300 K is 0.0263 W/(m K), as in Bartos et al.'s table S1. The MATLAB table has 0.0363.
+- The term 0.3 is part of the Nusselt number, as in Churchill and Bernstein's equation and Bartos et al.'s equation 9.
+  The MATLAB code adds 0.3 to the heat transfer coefficient, as in Bartos et al.'s equation 14, which doesn't agree with
+  their equation 9.
 - 0 °C is 273.15 K, not 273.1 K.
-- If the sun gives a line more heat than it can lose at 75 °C, its rating is 0. The MATLAB code gives a complex number.
+- If the sun gives a line more heat than it can lose at its highest temperature, its rating is 0. The MATLAB code gives
+  a complex number.
 - A bundle of N conductors carries N times the current of one. The MATLAB code divides the resistance by N, which gives
   √N times the current. This changes the weights of the lines in an interface, but not the ratio of a single line.
-- The wind speed is used in m/s both for the hourly rating and for the rating in standard weather. The MATLAB code
-  divides it by 3.6066 in the hourly rating only.
+- The wind speed is in m/s for both ratings that make up a ratio. The MATLAB code divides the hourly wind
+  speed by 3.6066.

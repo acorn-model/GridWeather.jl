@@ -15,7 +15,7 @@ end
 @testset "line rating" begin
     cases = CSV.read(joinpath(REFERENCE, "line_ratings.csv"), DataFrame)
     conductors = conductor_table()
-    ratings = [line_rating(conductors[c.voltage], c.temperature, c.ghi, c.wind_speed; min_wind = c.min_wind)
+    ratings = [line_rating(conductors[c.voltage], c.temperature, c.ghi, max(c.wind_speed, c.min_wind))
                for c in eachrow(cases)]
     @test maximum(abs.(ratings .- cases.rating)) < 1e-8
     @test count(iszero, ratings) > 0    # the cases include hours in which the sun alone overheats the line
@@ -31,8 +31,23 @@ end
     @test issorted(line_rating.(Ref(conductor), 303, 0:200:1000, 1); rev = true)
     @test issorted(line_rating.(Ref(conductor), 303, 500, 0:0.5:10))
     @test line_rating(conductors[115], 318, 1100, 0) == 0
-    @test line_rating(conductors[115], 318, 1100, 0; min_wind = 0.61) > 0
+    @test line_rating(conductor, 350, 0, 1) == 0    # the air is hotter than the conductor may be
     @test isnan(line_rating(conductor, NaN, 500, 1)) && isnan(line_rating(conductor, 300, 500, NaN))
+end
+
+@testset "New York's rating factors" begin
+    # the transmission owners' 2020 report on line ratings: how the long-term emergency rating (115 °C) of a 1431 kcmil
+    # conductor with a steel core changes with the air temperature, in % of its rating at 35 °C (page 24), and without
+    # the sun (page 25)
+    ny = NEW_YORK_CONDITIONS
+    emergency = RatingConditions(; ny.temperature, ny.wind_speed, ny.emissivity, ny.absorptivity,
+                                 conductor_temperature = 388.15)
+    rating(celsius, ghi = 1000) =
+        line_rating(conductor_table()[345], celsius + 273.15, ghi, ny.wind_speed; conditions = emergency)
+    for (celsius, percent) in [40 => 96, 35 => 100, 25 => 106, 10 => 114, 0 => 119, -20 => 129, -40 => 138]
+        @test isapprox(100 * rating(celsius) / rating(35), percent; atol = 1)
+    end
+    @test isapprox(100 * rating(35, 0) / rating(35), 105.6; atol = 0.5)
 end
 
 @testset "line and interface ratios" begin
@@ -41,10 +56,22 @@ end
     hot = DataFrame(time = time, temperature = [298.15, 308.0, 280.0], ghi = [1000.0, 900.0, 0.0],
                     wind_speed = [0.61, 0.5, 6.0])
     lines = DataFrame(name = ["a", "b"], voltage = [345, 115])
-    ratios = line_ratios(lines, Dict("a" => hot, "b" => [standard, hot]))
+    ratios = line_ratios(lines, Dict("a" => hot, "b" => [standard, hot]); hourly_wind = true)
     @test names(ratios) == ["time", "a", "b"] && ratios.time == time
     @test ratios.a[1] ≈ 1 && ratios.a[2] < 1 && ratios.a[3] > 1    # not capped
     @test ratios.b[2] < 1 && ratios.b[3] ≈ 1                       # the lowest of the two places
+
+    # by default, the wind is that of the conditions and the tables need no wind
+    calm = select(hot, Not(:wind_speed))
+    constant = line_ratios(lines, Dict("a" => calm, "b" => calm))
+    @test constant.a[1] ≈ 1 && constant.a[2] ≈ line_rating(conductor_table()[345], 308, 900, 0.61) /
+                                               line_rating(conductor_table()[345], 298.15, 1000, 0.61)
+    @test constant.a[2] > ratios.a[2] && constant.a[3] < ratios.a[3]
+    @test line_ratios(lines, Dict("a" => hot, "b" => hot); hourly_wind = true, min_wind = 0.61).a[2] ≈ constant.a[2]
+    @test_throws "min_wind has no effect" line_ratios(lines, Dict("a" => hot, "b" => hot); min_wind = 0.61)
+    # New York's conditions allow hotter air and hotter conductors, so the same heat costs less
+    ny = line_ratios(lines, Dict("a" => calm, "b" => calm); conditions = NEW_YORK_CONDITIONS)
+    @test constant.a[2] < 1 < ny.a[2]
 
     @test_throws "no weather for b" line_ratios(lines, Dict("a" => hot))
     @test_throws "different times" line_ratios(lines, Dict("a" => hot, "b" => hot[1:2, :]))
@@ -59,59 +86,66 @@ end
     @test interfaces.both ≈ [(0.5wa + wb) / (wa + wb), 1, (0.9wa + 0.6wb) / (wa + wb)]
     @test interfaces.one == [1.0, 1.0, 0.6]
     @test interfaces.none == ones(3)
+    # the lower of the limit in use and the hour's thermal limit
+    margins = Dict("both" => 1.25, "one" => Inf)
+    limited = interface_ratios(ratios, lines, ["both" => ["a", "b"], "one" => ["b"], "other" => ["b"]]; margins)
+    @test limited.both ≈ min.(1.25 .* [(0.5wa + wb) / (wa + wb), 1.5, (0.9wa + 0.6wb) / (wa + wb)], 1)
+    @test limited.one == ones(3) && limited.other == [1.0, 1.0, 0.6]
+    @test_throws "margins for unknown interfaces: x" interface_ratios(ratios, lines, ["one" => ["b"]];
+                                                                     margins = Dict("x" => 2.0))
 end
 
-@testset "ACORN's ratings" begin
+@testset "ACORN's interfaces" begin
+    ny = new_york_interfaces()
+    @test allunique(ny.interface) && all(in(("overhead", "cable")), ny.crosses)
+    @test ismissing.(ny.thermal_mw) == ismissing.(ny.conductor_c) == ismissing.(ny.limiting_line)
+
+    # Dysinger East, whose thermal limit is below its limit in use; UPNY-SENY, whose is above; Marcy South, without a
+    # thermal limit; a cable; and an interface that the table lacks
+    limits = DataFrame(index = [1, 16, 6, 10, 14], rating_ub = [2475, 5500, 2300, 4400, 10778],
+                       zones = ["A-B", "E-G+F-G+ISONE-G", "E-G", "I-J", "PJM_East-PJM_Rest"])
+    temperatures = DataFrame(datetime = ["a", "b", "c"], A = [-10.0, 35, 38], B = [-10.0, 20, 40], E = [-10.0, 20, 30],
+                             F = [-10.0, 20, 30], G = [-10.0, 35, 41], I = [-10.0, 35, 41], J = [-10.0, 35, 41])
+    share(celsius, conductor) = line_rating(conductor_table()[345], celsius + 273.15, 1000, 0.9144;
+        conditions = RatingConditions(; temperature = 308.15, wind_speed = 0.9144, emissivity = 0.6,
+                                      absorptivity = 0.6, conductor_temperature = conductor + 273.15)) /
+        line_rating(conductor_table()[345], 308.15, 1000, 0.9144;
+        conditions = RatingConditions(; temperature = 308.15, wind_speed = 0.9144, emissivity = 0.6,
+                                      absorptivity = 0.6, conductor_temperature = conductor + 273.15))
+    low = acorn_interface_ratios(temperatures, limits)
+    @test names(low) == ["datetime", "IF_1", "IF_16", "IF_6", "IF_10", "IF_14"] && low.datetime == ["a", "b", "c"]
+    @test low.IF_1 ≈ [1, 2075 / 2475, 2075 / 2475 * share(40, 125)]    # the hotter of its two zones counts
+    @test all(==(1), Matrix(low[:, Not(:datetime, :IF_1)]))
+
+    high = acorn_interface_ratios(temperatures, limits; applies_to = "overhead")
+    @test high.IF_16 ≈ high.IF_6 ≈ [1, 1, share(41, 95)] && 0.93 < share(41, 95) < 0.96
+    @test high.IF_1 == low.IF_1    # it already loses more than an overhead line does
+    @test high.IF_10 == high.IF_14 == ones(3)
+    @test all(Matrix(high[:, Not(:datetime)]) .<= Matrix(low[:, Not(:datetime)]))
+
+    # the share hardly depends on the conductor
+    for (_, c) in conductor_table()
+        rating(celsius) = line_rating(c, celsius + 273.15, 1000, 0.9144; conditions = NEW_YORK_CONDITIONS)
+        @test isapprox(rating(41) / rating(35), share(41, 95); atol = 0.005)
+    end
+
+    @test_throws "applies_to must be" acorn_interface_ratios(temperatures, limits; applies_to = "all")
+    @test_throws "no column for IF_1" acorn_interface_ratios(temperatures[:, [:datetime, :E]], limits)
+    @test_throws "missing temperatures in A-B" acorn_interface_ratios(
+        transform(temperatures, :A => (x -> [NaN, 1, 1]) => :A), limits)
+    wrong = transform(ny, :crosses => (x -> "air") => :crosses)
+    @test_throws "crosses must be" acorn_interface_ratios(temperatures, limits; interfaces = wrong)
+
     mktempdir() do dir
-        write(joinpath(dir, "bus_config.csv"), """
-            busIdx,Vn,xcoord,ycoord,zone
-            1,345,-75.0,43.0,A
-            2,345,-74.0,43.0,B
-            3,115,-74.0,42.0,B
-            4,345,-72.0,42.0,ISONE
-            5,345,-71.0,42.0,ISONE
-            6,22,-74.0,41.0,C
-            7,22,-73.0,41.0,C
-            """)
-        # a pair of circuits, a transformer, a border line, a line between two neighbors' buses, a 22 kV line
-        write(joinpath(dir, "branch_config.csv"), """
-            from,to,rating_A
-            1,2,0
-            1,2,0
-            2,3,500
-            2,4,1400
-            4,5,1400
-            6,7,0
-            """)
-        write(joinpath(dir, "interfaceflow_mapping.csv"), "index,mapping,sign\n1,1-2,1\n1,1-2~2,1\n1,2-3,-1\n2,6-7,1\n")
-        write(joinpath(dir, "interfaceflow_limits.csv"), "index,rating_lb,rating_ub\n1,-100,100\n2,-50,50\n")
-        grid = @test_logs (:info, r"6-7 \(22\.0 kV\)") acorn_grid(dir)
-        @test grid.lines.name == ["1-2", "1-2~2", "2-3", "2-4"]
-        @test grid.lines.voltage == [345, 345, 345, 345]
-        @test grid.lines.own_rating == [false, false, false, true]
-        @test (grid.lines.from_lat[3], grid.lines.from_lon[3], grid.lines.to_lat[3]) == (43.0, -74.0, 42.0)
-        @test grid.interfaces == ["IF_1" => ["1-2", "1-2~2", "2-3"], "IF_2" => ["6-7"]]
-        @test grid.conductors == conductor_table()
-
-        # a leap year of weather that is hot and calm on 20 July and cold and windy otherwise
-        time = collect(DateTime(1984, 1, 1):Hour(1):DateTime(1984, 12, 31, 23))
-        hot = Date.(time) .== Date(1984, 7, 20)
-        weather = DataFrame(time = time, temperature = ifelse.(hot, 308.0, 280.0), ghi = ifelse.(hot, 900.0, 100.0),
-                            wind_speed = ifelse.(hot, 0.5, 5.0))
-        out = joinpath(dir, "series")
-        r = write_acorn_ratings(out, grid, Dict(n => weather for n in grid.lines.name), 1984; label = 1983)
-        @test all(r.interfaces.IF_1[.!hot] .== 1) && all(r.interfaces.IF_1[hot] .≈ r.lines[hot, "2-4"])
-        interfaces = CSV.read(joinpath(out, "interface_ratings_1983.csv"), DataFrame)
-        lines = CSV.read(joinpath(out, "line_ratings_1983.csv"), DataFrame)
-        @test names(interfaces) == ["datetime", "IF_1", "IF_2"] && names(lines) == ["datetime", "2-4"]
-        @test nrow(interfaces) == nrow(lines) == 8760
-        @test count(<(1), lines[!, "2-4"]) == count(<(1), interfaces.IF_1) == 24
-        @test all(==(1), interfaces.IF_2)
-
-        write(joinpath(dir, "conductor_types.csv"), "V,D,R75,N\n345,3.0,0.08,2\n22,1.5,0.3,1\n")
-        own = acorn_grid(dir)    # the run's own conductors, which cover its 22 kV line
-        @test own.conductors[345].diameter == 0.03 && "6-7" in own.lines.name
-        write(joinpath(dir, "interfaceflow_mapping.csv"), "index,mapping,sign\n1,1-9,1\n")
-        @test_throws "lacks: 1-9" acorn_grid(dir)
+        hourly = select(temperatures, :datetime => (x -> ["2019-01-01 00:00:00", "2019-07-20 18:00:00",
+                                                          "2019-12-31 23:00:00"]) => :datetime, Not(:datetime))
+        CSV.write(joinpath(dir, "temperature_1983.csv"), hourly)
+        CSV.write(joinpath(dir, "interfaceflow_limits.csv"), limits)
+        out = joinpath(dir, "overhead")
+        @test write_acorn_ratings(dir, dir, 1983; applies_to = "overhead", output_dir = out)[:, 2:end] == high[:, 2:end]
+        file = CSV.read(joinpath(out, "interface_ratings_1983.csv"), DataFrame; types = Dict(1 => String))
+        @test file.datetime == hourly.datetime && file.IF_1 ≈ high.IF_1
+        write_acorn_ratings(dir, dir, 1983)
+        @test isfile(joinpath(dir, "interface_ratings_1983.csv"))
     end
 end

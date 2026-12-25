@@ -146,17 +146,20 @@ const API_GROUPS = [
         "solar_capacity_factor" => "compute one PV plant",
     ],
     "Line ratings" => [
-        "line_ratios" => "compute the hourly ratings of lines, as ratios to their ratings in standard weather",
+        "line_ratios" => "compute the hourly ratings of lines, as ratios to their ratings in the conditions that their limits assume",
         "interface_ratios" => "combine lines into interfaces",
         "line_rating" => "compute the rating of one line in MVA",
+        "RatingConditions" => "the weather and conductor temperature that a line's limit assumes",
+        "NEW_YORK_CONDITIONS" => "the conditions of New York's transmission owners for summer",
         "conductor_table" => "read a table of conductors",
         "Conductor" => "the conductors of a line",
     ],
     "Files for ACORN" => [
         "write_sienna_series" => "write a weather year as a file that ACORN reads",
         "standard_hours" => "list the 8,760 hours of a year without 29 February",
-        "acorn_grid" => "read the lines and interfaces of an ACORN run",
-        "write_acorn_ratings" => "write a weather year of line and interface ratings",
+        "write_acorn_ratings" => "write a year of hourly limits for ACORN's interfaces",
+        "acorn_interface_ratios" => "compute these limits, as ratios, from the temperature in New York's zones",
+        "new_york_interfaces" => "read the table of New York's interfaces",
     ],
     "Calibration to generation" => [
         "fit_wind" => "fit a correction of the wind speed to a fleet's generation",

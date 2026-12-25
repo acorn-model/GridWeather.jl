@@ -35,7 +35,8 @@ A weather table is a `DataFrame`, or another table with named columns. It has on
 
 Other columns are ignored. All the tables that go into one call of `capacity_factors` must have the same time stamps.
 
-[Line ratings](line_ratings.md) need `time`, `temperature`, `ghi` and `wind_speed`, with the wind near the ground.
+[Line ratings](line_ratings.md) need `time`, `temperature` and `ghi`. They use `wind_speed`, near the ground, only if
+you ask for hourly wind.
 
 The PV model uses `wind_speed` as it is, to cool the modules. If your wind plants take a 100 m wind, make separate
 tables for the PV plants, with the wind near the ground.

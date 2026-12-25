@@ -1,4 +1,4 @@
-# ACORN's files: series of capacity factors, and line and interface ratings for its grid tables.
+# ACORN's files: series of capacity factors, and hourly ratios for the limits of its interfaces.
 
 """
     standard_hours(year) -> Vector{DateTime}
@@ -65,99 +65,142 @@ end
 
 _relabel_2019(t::DateTime) = DateTime(2019, month(t), day(t), hour(t))
 
+const INTERFACE_FILE = joinpath(@__DIR__, "..", "data", "new_york", "interfaces.csv")
+const FULL_SUN = 1000.0          # W/m², as in New York's conditions
+const RATED_CELSIUS = 35.0       # the air temperature of New York's summer ratings
+const NORMAL_CONDUCTOR = 95.0    # °C, the normal limit of aluminum conductors with a steel core
+
 """
-    acorn_grid(dir) -> (; lines, interfaces, conductors)
+    new_york_interfaces() -> DataFrame
 
-Read the grid tables of an ACORN run, and list the lines whose weather its hourly ratings need.
-
-# Arguments
-- `dir`: the run's folder `config/grid`, with `bus_config.csv`, `branch_config.csv`, `interfaceflow_mapping.csv` and
-  `interfaceflow_limits.csv`.
+The transmission interfaces of ACORN's network inside New York, and how heat limits them.
 
 # Returns
-- `lines`: a `DataFrame` with a row for each line and the columns `name`, `voltage` (kV, the higher of its two ends),
-  `from_lat`, `from_lon`, `to_lat`, `to_lon` and `own_rating`. It holds the lines of the interfaces, and the lines that
-  have a rating of their own (`own_rating` is `true`). A line with a rating counts if one of its ends or both are in New
-  York and if both ends have the same voltage. Lines whose voltage has no conductors are left out, with a message.
-- `interfaces`: pairs of each interface's name in ACORN (`IF_1`, `IF_2`, ...) and the names of its lines.
-- `conductors`: from `conductor_types.csv` in `dir` if the run has one, or else the package's table
-  ([`conductor_table`](@ref)).
+A row for each interface, with the columns:
+
+- `interface`: its name in ACORN, such as `IF_1`.
+- `name`: its name in NYISO's documents, or the places it joins.
+- `crosses`: `overhead` or `cable`, for the lines that limit it.
+- `thermal_mw`: its thermal limit in summer, in MW: the limit that the heat of the lines alone would set. `missing` if
+  NYISO's transmission review gives no usable value.
+- `conductor_c`: the conductor temperature that the thermal limit assumes, in °C.
+- `limiting_line`: the line that sets the thermal limit.
+
+`data/new_york/README.md` gives the sources.
 
 # Example
 ```julia
-grid = acorn_grid("runs/test_run/config/grid")
-cells, km = nearest_cells(lat, lon, grid.lines.from_lat, grid.lines.from_lon, grid.lines.to_lat, grid.lines.to_lon;
-                          k = 3)
+first(new_york_interfaces()).thermal_mw    # 2075, for Dysinger East
 ```
 """
-function acorn_grid(dir::AbstractString)
-    table(file) = CSV.read(joinpath(dir, file), DataFrame)
-    own = joinpath(dir, "conductor_types.csv")
-    conductors = isfile(own) ? conductor_table(own) : conductor_table()
+new_york_interfaces() = CSV.read(INTERFACE_FILE, DataFrame)
 
-    mapping = table("interfaceflow_mapping.csv")
-    members(index) = [strip(string(r.mapping)) for r in eachrow(mapping) if r.index == index]
-    interfaces = ["IF_$(Int(i))" => String.(members(i)) for i in table("interfaceflow_limits.csv").index]
-    in_interface = Set(Iterators.flatten(last.(interfaces)))
-
-    buses = Dict(r.busIdx => r for r in eachrow(table("bus_config.csv")))
-    in_new_york(bus) = strip(string(bus.zone)) in ACORN_ZONES
-    lines = DataFrame(name = String[], voltage = Float64[], from_lat = Float64[], from_lon = Float64[],
-                      to_lat = Float64[], to_lon = Float64[], own_rating = Bool[])
-    seen = Set{String}()
-    for r in eachrow(table("branch_config.csv"))
-        a, b = buses[r.from], buses[r.to]
-        name = "$(r.from)-$(r.to)"
-        name in seen && (name *= "~2")    # ACORN's name for a second circuit
-        push!(seen, name)
-        # ACORN reads a rating of 0 as no limit, and a branch between two voltages as a transformer
-        own_rating = r.rating_A != 0 && a.Vn == b.Vn && (in_new_york(a) || in_new_york(b))
-        own_rating || name in in_interface || continue
-        push!(lines, (name, max(a.Vn, b.Vn), a.ycoord, a.xcoord, b.ycoord, b.xcoord, own_rating))
-    end
-    unknown = setdiff(in_interface, seen)
-    isempty(unknown) || throw(ArgumentError("interfaceflow_mapping.csv has lines that branch_config.csv lacks: " *
-                                            join(sort!(collect(unknown)), ", ")))
-    rated = haskey.(Ref(conductors), lines.voltage)
-    all(rated) || @info "no conductors for the voltage of these lines, which are left out: " *
-                        join(["$(l.name) ($(l.voltage) kV)" for l in eachrow(lines[.!rated, :])], ", ")
-    return (; lines = lines[rated, :], interfaces, conductors)
+# What an overhead line can carry in air of `celsius`, relative to 35 °C. The share is nearly the same for any overhead
+# conductor, so the 345 kV conductor stands for all of them.
+function _overhead_share(celsius, conductor_celsius)
+    ny = NEW_YORK_CONDITIONS
+    conditions = RatingConditions(; ny.temperature, ny.ghi, ny.wind_speed, ny.emissivity, ny.absorptivity,
+                                  conductor_temperature = conductor_celsius + 273.15)
+    rating(c) = line_rating(conductor_table()[345], c + 273.15, FULL_SUN, ny.wind_speed; conditions)
+    return rating.(celsius) ./ rating(RATED_CELSIUS)
 end
 
-const ACORN_ZONES = string.('A':'K')    # New York's zones; ACORN's other buses are in neighboring systems
-
 """
-    write_acorn_ratings(dir, grid, weather, year; label = year, min_wind = 0) -> (; interfaces, lines)
+    acorn_interface_ratios(temperatures, limits; applies_to = "heat_limited", interfaces = new_york_interfaces())
+        -> DataFrame
 
-Write the two files that ACORN reads with `"transmission_ratings": "dynamic"`: `interface_ratings_<label>.csv`, whose
-ratios scale the limits of the interfaces inside New York, and `line_ratings_<label>.csv`, whose ratios scale the
-ratings of the lines that have their own.
+Compute how much of each interface's limit is left in each hour, from the air temperature in New York's zones.
 
 # Arguments
-- `dir`: the folder to write to, such as `time_series/<climate>`. It is created if it doesn't exist.
-- `grid`: from [`acorn_grid`](@ref).
-- `weather`: a `Dict` from the name of each line in `grid.lines` to its weather tables, as [`line_ratios`](@ref) takes.
-  The tables need every hour that [`standard_hours`](@ref) lists for `year`.
-- `year`: the weather year.
-- `label`: the year in the files' names, if it differs from the weather year.
-- `min_wind`: the lowest wind speed to use, in m/s.
+- `temperatures`: a table with a time column and a column for each zone (`A` to `K`), in °C, such as ACORN's
+  `temperature_<YEAR>.csv`. It may also have columns for the neighbors, such as `ISONE`.
+- `limits`: the table `interfaceflow_limits.csv` of an ACORN run, with the columns `index`, `rating_ub` (MW) and
+  `zones`.
+- `applies_to`: the interfaces that lose capacity in the heat.
+  - `"heat_limited"`: only those with a thermal limit. Their limit in an hour is the lower of `rating_ub` and the
+    thermal limit at the hour's temperature.
+  - `"overhead"`: every interface that crosses overhead lines. Above 35 °C, it loses at least the share that a line with
+    conductors at 95 °C does, and more if its thermal limit requires it.
+- `interfaces`: a table with the columns of [`new_york_interfaces`](@ref). Interfaces that it lacks keep their limits.
 
 # Returns
-The two tables, with the times of `weather`. All ratios are at most 1, so they can lower a limit but not raise it.
+The time column of `temperatures` and a column for each interface in `limits` (`IF_1`, `IF_2`, ...), with ratios to
+`rating_ub` of at most 1.
+
+An interface's temperature is that of the hottest zone it joins. Zones and neighbors without a column are left out, and
+an interface without any stops with an error. Every hour is treated as full sun (1,000 W/m²).
 
 # Example
 ```julia
-grid = acorn_grid("runs/test_run/config/grid")
-# `weather` as in the user guide's page on line ratings
-write_acorn_ratings("time_series/historical", grid, weather, 1983)
+temperatures = DataFrame(datetime = ["2019-07-20 18:00:00"], A = [38.0], B = [40.0])
+limits = DataFrame(index = [1], rating_ub = [2475], zones = ["A-B"])
+
+acorn_interface_ratios(temperatures, limits).IF_1    # [0.814]
 ```
 """
-function write_acorn_ratings(dir::AbstractString, grid, weather::AbstractDict, year::Integer; label = year,
-                             min_wind::Real = 0)
-    ratios = line_ratios(grid.lines, weather; conductors = grid.conductors, min_wind = min_wind)
-    interfaces = interface_ratios(ratios, grid.lines, grid.interfaces; conductors = grid.conductors)
-    lines = select(ratios, :time, (n => (r -> min.(r, 1.0)) => n for n in grid.lines.name[grid.lines.own_rating])...)
-    write_sienna_series(joinpath(dir, "interface_ratings_$label.csv"), interfaces, year)
-    write_sienna_series(joinpath(dir, "line_ratings_$label.csv"), lines, year)
-    return (; interfaces, lines)
+function acorn_interface_ratios(temperatures::AbstractDataFrame, limits::AbstractDataFrame;
+                                applies_to::AbstractString = "heat_limited",
+                                interfaces::AbstractDataFrame = new_york_interfaces())
+    applies_to in ("heat_limited", "overhead") ||
+        throw(ArgumentError("applies_to must be \"heat_limited\" or \"overhead\", not \"$applies_to\""))
+    known = Dict(String(r.interface) => r for r in eachrow(interfaces))
+    out = temperatures[:, 1:1]
+    for limit in eachrow(limits)
+        name = "IF_$(Int(limit.index))"
+        out[!, name] = ones(nrow(out))
+        haskey(known, name) || continue
+        interface = known[name]
+        interface.crosses in ("overhead", "cable") ||
+            throw(ArgumentError("crosses must be \"overhead\" or \"cable\" for $name, not \"$(interface.crosses)\""))
+        heat_limited = !ismissing(interface.thermal_mw)
+        everywhere = applies_to == "overhead" && interface.crosses == "overhead"
+        heat_limited || everywhere || continue
+
+        zones = intersect(split(limit.zones, r"[-+]"), names(temperatures))
+        isempty(zones) && throw(ArgumentError("temperatures has no column for $name, which joins $(limit.zones)"))
+        hottest = reduce((a, b) -> max.(a, b), [temperatures[!, z] for z in zones])
+        any(t -> ismissing(t) || isnan(t), hottest) && throw(ArgumentError("missing temperatures in $(limit.zones)"))
+        if heat_limited
+            thermal = interface.thermal_mw .* _overhead_share(hottest, interface.conductor_c)
+            out[!, name] = min.(out[!, name], thermal ./ limit.rating_ub)
+        end
+        everywhere && (out[!, name] = min.(out[!, name], _overhead_share(hottest, NORMAL_CONDUCTOR)))
+    end
+    return out
+end
+
+"""
+    write_acorn_ratings(series_dir, grid_dir, year; applies_to = "heat_limited", interfaces = new_york_interfaces(),
+                        output_dir = series_dir) -> DataFrame
+
+Write `interface_ratings_<year>.csv`, which ACORN reads with `"transmission_ratings": "dynamic"`. Its ratios scale the
+limits of the interfaces inside New York.
+
+# Arguments
+- `series_dir`: ACORN's folder of hourly series, `time_series/<climate>`, with `temperature_<year>.csv`.
+- `grid_dir`: the run's folder `config/grid`, with `interfaceflow_limits.csv`. Its limits must be the ones that the run
+  uses, because the ratios are relative to them.
+- `year`: the year in the files' names.
+- `applies_to`, `interfaces`: as in [`acorn_interface_ratios`](@ref).
+- `output_dir`: the folder to write to. It is created if it doesn't exist.
+
+# Returns
+The table it writes. The hours are those of the temperature file.
+
+# Example
+```julia
+write_acorn_ratings("time_series/historical", "runs/test_run/config/grid", 1983)
+```
+"""
+function write_acorn_ratings(series_dir::AbstractString, grid_dir::AbstractString, year::Integer;
+                             applies_to::AbstractString = "heat_limited",
+                             interfaces::AbstractDataFrame = new_york_interfaces(),
+                             output_dir::AbstractString = series_dir)
+    # the time stamps stay text, so that the file keeps ACORN's format
+    temperatures = CSV.read(joinpath(series_dir, "temperature_$year.csv"), DataFrame; types = Dict(1 => String))
+    limits = CSV.read(joinpath(grid_dir, "interfaceflow_limits.csv"), DataFrame)
+    ratios = acorn_interface_ratios(temperatures, limits; applies_to, interfaces)
+    mkpath(output_dir)
+    CSV.write(joinpath(output_dir, "interface_ratings_$year.csv"), ratios)
+    return ratios
 end
