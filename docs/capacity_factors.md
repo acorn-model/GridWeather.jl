@@ -109,10 +109,22 @@ write_sienna_series("solar_2019.csv", cf, 2019; sites = ["field"])
 
 - `sites` picks the plants and their order. Without it, the file has them all.
 - `cf` must have every hour of the year from 00:00 UTC on 1 January to 23:00 on 31 December, except those of 29
-  February. Hours of other years are left out, so one table can hold several years.
+  February. One table can hold several years: the function picks the hours of the year you ask for.
 - 29 February is left out if `cf` has it, so every file has 8,760 rows. `standard_hours(year)` lists the hours.
 - The file's `datetime` column has the year 2019 whatever the weather year, as ACORN expects.
 - The function stops with an error if an hour is missing or `NaN`.
+
+ACORN's time stamps mark the start of an hour: 12:00 stands for 12:00 to 13:00. PV values computed with a negative
+`sun_offset`, such as `Minute(-30)`, are for the hour that ends at the time stamp. The function writes them one hour
+earlier, so the mean from 12:00 to 13:00, stamped 13:00 in `cf`, is at 12:00 in the file.
+
+- The year's last hour then needs the first value of the next year. If `cf` doesn't have it, the last hour repeats the
+  value stamped 23:00.
+- `capacity_factors` records in `cf` which hour each column's values are for. It takes wind to be the value at the time
+  stamp. If your wind speeds are means of the hour that ends there, pass `stamps = :end` for the wind file.
+- A column that you made yourself, or a table read from a file, lacks this record, so pass `stamps`: `:end` if the
+  values are means of the hour that ends at the time stamp, and `:start` if they are means of the hour that starts there
+  or values at the time stamp. It applies to every plant in the call.
 
 ACORN finds a unit's series by its column name, which must be the unit's `Name` in the tables of the run's `config/gen/`
 folder. Use those names in the site table:

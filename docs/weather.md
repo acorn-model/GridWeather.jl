@@ -150,7 +150,7 @@ the time coordinate, often called `time_bnds`. ERA5's `ssrd` covers the hour tha
 
 Some datasets put a mean's stamp in the middle of its hour, such as 00:30. Use `Minute(0)` with such stamps. The files
 for ACORN need whole hours, so for them move the stamps to the end of the hour, with `time .+ Minute(30)`, and use
-`Minute(-30)`.
+`Minute(-30)`. `write_sienna_series` then writes each value at the start of its hour, as ACORN expects.
 
 To use hour means where the dataset has instantaneous irradiance, `hour_means(ghi, time)` averages the values at the two
 ends of each hour. Then use `Minute(-30)`.

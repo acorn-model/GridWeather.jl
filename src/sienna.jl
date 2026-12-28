@@ -18,7 +18,7 @@ function standard_hours(year::Integer)
 end
 
 """
-    write_sienna_series(path, cf, year; sites = nothing) -> path
+    write_sienna_series(path, cf, year; sites = nothing, stamps = nothing) -> path
 
 Write one weather year of capacity factors as a CSV file that ACORN reads, such as
 `time_series/<climate>/wind_<year>.csv` or `solar_<year>.csv`.
@@ -26,41 +26,64 @@ Write one weather year of capacity factors as a CSV file that ACORN reads, such 
 # Arguments
 - `path`: the file to write. Its folder is created if it doesn't exist.
 - `cf`: a table from [`capacity_factors`](@ref). It needs every hour that [`standard_hours`](@ref) lists for `year`.
-  Other hours are left out.
+  Other hours are left out, except where values move one hour earlier (see below).
 - `year`: the weather year.
 - `sites`: names of the plants to write, in order. The default writes all of them.
+- `stamps`: `:end` if the values are means of the hour that ends at their time stamp, and `:start` if they are means of
+  the hour that starts there or values at the time stamp. It applies to every plant in the call, so write plants with
+  different time stamps in separate calls. By default, the function uses the note that `capacity_factors` puts on each
+  column of `cf`. A column that you made yourself, or a table read from a file, has no such note, so it needs `stamps`.
 
 The file has a column `datetime` and one column per plant. As ACORN expects, `datetime` runs through 2019
 (`2019-01-01 00:00:00` to `2019-12-31 23:00:00`) whatever the weather year.
 
+ACORN's time stamps mark the start of an hour. Values for the hour that ends at their time stamp are therefore written
+one hour earlier: the mean from 12:00 to 13:00, stamped 13:00 in `cf`, is at 12:00 in the file. The year's last hour
+then needs the first value of the next year. If `cf` doesn't have it, the last hour repeats the value stamped 23:00.
+
 # Returns
-`path`. It stops with an error if `cf` lacks an hour of the year, or if a value is `NaN` or `missing`.
+`path`. It stops with an error if `cf` lacks an hour of the year, if a value is `NaN` or `missing`, or if it can't tell
+which hour the values are for.
 
 # Example
 ```julia
 using GridWeather, DataFrames
 
 cf = DataFrame(time = standard_hours(2020), ridge = 0.4)
-write_sienna_series("wind_2020.csv", cf, 2020)
+write_sienna_series("wind_2020.csv", cf, 2020; stamps = :start)
 ```
 """
-function write_sienna_series(path::AbstractString, cf::AbstractDataFrame, year::Integer; sites = nothing)
+function write_sienna_series(path::AbstractString, cf::AbstractDataFrame, year::Integer; sites = nothing,
+                             stamps::Union{Nothing, Symbol} = nothing)
+    stamps in (nothing, :start, :end) || throw(ArgumentError("stamps is :start or :end, not :$stamps"))
     names_out = sites === nothing ? setdiff(names(cf), ["time"]) : String.(collect(sites))
     hours = standard_hours(year)
     rows = Dict(t => i for (i, t) in enumerate(cf.time))
     missing_hours = count(t -> !haskey(rows, t), hours)
     missing_hours == 0 || throw(ArgumentError("cf lacks $missing_hours of the standard hours of $year"))
-    idx = [rows[t] for t in hours]
+    at_stamp = [rows[t] for t in hours]
+    # the row stamped one hour later; without it, the year's next hour (after 28 February) or, at the end, the same hour
+    hour_later = [get(rows, t + Hour(1), at_stamp[min(i + 1, end)]) for (i, t) in enumerate(hours)]
     out = DataFrame(datetime = Dates.format.(_relabel_2019.(hours), dateformat"yyyy-mm-dd HH:MM:SS"))
     for n in names_out
         n in names(cf) || throw(ArgumentError("cf has no column $n"))
-        v = cf[idx, n]
+        ends = (stamps === nothing ? _stamps(cf, n) : stamps) == :end
+        v = cf[ends ? hour_later : at_stamp, n]
         any(x -> ismissing(x) || isnan(x), v) && throw(ArgumentError("$n has missing values in $year"))
         out[!, n] = v
     end
     mkpath(dirname(abspath(path)))
     CSV.write(path, out)
     return path
+end
+
+# Which part of its hour the time stamps of column `n` mark, from the note of `capacity_factors`.
+function _stamps(cf, n)
+    note = colmetadata(cf, n, STAMP_NOTE, nothing)
+    note === nothing && throw(ArgumentError("cf doesn't say which hour the values of $n are for: pass stamps = :end if " *
+                                            "they are means of the hour that ends at the time stamp, and " *
+                                            "stamps = :start otherwise"))
+    return Symbol(note)
 end
 
 _relabel_2019(t::DateTime) = DateTime(2019, month(t), day(t), hour(t))

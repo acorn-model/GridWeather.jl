@@ -27,6 +27,9 @@ A `DataFrame` with `time` and one column per plant, named by `name`. The values 
 rating (the AC rating for PV). An hour with a `NaN` input gives `NaN`, except that PV gives 0 without sun if `ghi` is
 not `NaN`.
 
+Each column also has a note (column metadata) that tells [`write_sienna_series`](@ref) whether the values are for the
+hour that starts or ends at the time stamp. It says "end" for PV with a negative `sun_offset`, and "start" otherwise.
+
 It stops with an error if a plant has no weather, if the tables' times differ, or if a table lacks a column.
 
 # Example
@@ -59,6 +62,11 @@ function capacity_factors(sites, weather::AbstractDict; profile::WindProfile, wi
         else
             solar_capacity_factor(site, w; sun_offset = sun_offset)
         end
+        ends = !(site.kind in WIND_KINDS) && Dates.value(sun_offset) < 0
+        colmetadata!(out, site.name, STAMP_NOTE, ends ? "end" : "start"; style = :note)
     end
     return out
 end
+
+# The note on a column of capacity factors: "start" or "end", for the part of the hour that its time stamp marks.
+const STAMP_NOTE = "time stamp"

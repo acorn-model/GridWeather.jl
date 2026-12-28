@@ -467,7 +467,9 @@ pv_fit = fit_pv(pv_fleet, tables(ds, pv_fleet), observed_pv; sun_offset=Minute(-
 #
 # ## Write the files for ACORN
 #
-# ACORN reads the capacity factors of a weather year from one wind file and one solar file.
+# ACORN reads the capacity factors of a weather year from one wind file and one solar file. ACORN's time stamps mark the
+# start of an hour. The PV values here are for the hour that ends at the time stamp, so `write_sienna_series` writes them
+# one hour earlier.
 
 calibrated.ghi_scale .= pv_fit.ghi_scale
 final = capacity_factors(calibrated, weather; options...)
